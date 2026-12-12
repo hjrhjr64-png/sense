@@ -223,8 +223,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 .leader.white span { font-size:14px; line-height:19px; }
 .leader.white span,.leader.tag span { scale:var(--fit-to-fill) var(--fit-to-fill); }
 .dock-details .leader span { color:var(--ink); }
-.leader.tag { color:#ff6524; opacity:0; transition:opacity .22s ease-in-out; }
-.messages > div[aria-hidden=true] { transition:opacity .18s ease-out, translate .18s ease-out; }
+.leader.tag { color:#ff6524; opacity:0; }
 .leader.tag span,.scanner b,.voice-status { background:#161816; padding:2px 14px 0; height:36px; border-radius:5px; }
 .voice-status {
   top:41px; left:52px; height:40px; gap:12px; padding:0 16px; scale:var(--ink-x) var(--ink-y);

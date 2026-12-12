@@ -34,6 +34,8 @@
     return step;
   });
   const sceneMap = new Map(steps.map(step => [step.id, step]));
+  const at=id=>sceneMap.get(id).start;
+  const anchor=id=>at(id)+.035;
   let height, scale, request = 0, intro = true, introStart = 0;
   let focusTarget='',focusEdge='',loop='';
   let visible = new Set();
@@ -272,55 +274,55 @@
   const dialogue=byId('dialogue-1');
   const messages=[...dialogue.querySelector('.messages').children];
   const status=dialogue.querySelector('.voice-status span');
-  // The scroll position owns the two scans. Once the beam reaches a
-  // threshold, a short local clock finishes that exchange even at rest.
+  // Every slide ends with a complete line of dialogue. The camera, beam,
+  // pointer and message share a playhead, including on the way back.
   const scans=[...dialogue.querySelectorAll('.scanner')];
   const tags=[...dialogue.querySelectorAll('.tag')];
-  const scriptLength=27;
-  // Positions on the same 27-unit strip as the eight dialogue deep links.
-  // Reserve most of the distance for the two moving beams.
-  const entries=[.9,10.7,13.7,24.1],scanStarts=[2.7,15.9];
-  const started=[];
-  const phases=[[0,'voice-assist'],[entries[0],'listening'],[scanStarts[0],'locating-entrance'],[entries[1],'entrance-found'],
-    [entries[2],'listening'],[scanStarts[1],'reading-sign'],[entries[3],'number-found']];
+  const dialogueStops=['entrance','dialogue-2','dialogue-4','dialogue-5','dialogue-8','sound-map'].map(anchor);
+  const [,askDoor,foundDoor,askNumber,foundNumber]=dialogueStops;
+  const dialogueLinks=[at('dialogue-1')+.01,askDoor,mix(askDoor,foundDoor,.20),foundDoor,
+    askNumber,mix(askNumber,foundNumber,.20),mix(askNumber,foundNumber,.965),foundNumber];
+  const dialogueMark=id=>dialogueLinks[Number(id.match(/^dialogue-(\d)$/)?.[1])-1];
   function conversation(position){
-    const count=entries.filter(at=>position>=at).length;
-    if(!lastVisible.has(dialogue))started.length=0;
-    started.length=Math.min(started.length,count);
-    while(started.length<count)started.push(stamp);
-    const age=i=>i>=count?-Infinity:reduced.matches||i<count-1?Infinity:stamp-started[i];
-    const complete=age(3)>=760;
-    const phase=complete?'dialogue-complete':phases.findLast(([at])=>position>=at)[1];
+    const first=between(position,at('dialogue-1'),askDoor);
+    const door=between(position,askDoor,foundDoor);
+    const second=between(position,foundDoor,askNumber);
+    const number=between(position,askNumber,foundNumber);
+    const phase=number>=.98?'dialogue-complete':number>=.56?'number-found':number>=.02?'reading-sign':
+      second>=.37?'listening':door>=.56?'entrance-found':door>=.02?'locating-entrance':
+      first>=.08?'listening':'voice-assist';
     if(dialogue.dataset.phase!==phase){
       dialogue.dataset.phase=phase;
       status.textContent=phase.replaceAll('-',' ').toUpperCase();
-      if(!reduced.matches)status.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:225,easing:'ease-out'});
     }
-    dialogue.dataset.dialogue=count;
+    const lines=[between(first,.16,.91),between(door,.86,.96),between(second,.50,.92),between(number,.86,.96)];
+    dialogue.dataset.dialogue=lines.filter(q=>q>0).length;
     messages.forEach((bubble,i)=>{
-      const q=smooth((age(i)-(i%2?360:20))/245);
+      const q=smooth(lines[i]);
       bubble.style.opacity=q;
-      bubble.style.translate='0 '+10*(1-q)+'px';
+      bubble.style.translate='0 '+12*(1-q)+'px';
       bubble.setAttribute('aria-hidden',String(!q));
     });
     scans.forEach((el,i)=>{
-      const pos=between(position,scanStarts[i],entries[2*i+1]);
+      const t=i?number:door;
+      // One full sweep from the lower edge to the top and back.
+      // The cosine slows the beam at both edges before it fades out.
+      const frame=smooth(between(t,.035,.095));
+      const sweep=between(t,.10,.50);
+      const beam=1-smooth(between(t,.50,.55));
       const bar=el.querySelector('i');
-      el.style.opacity=smooth(pos*8)*(i?1:1-smooth(between(pos,.89,1)));
-      bar.style.top=(6+88*(.5-.5*Math.cos(pos*Math.PI*2)))+'%';
-      bar.style.opacity=1-smooth(between(pos,.87,1));
-      el.querySelector('b').style.opacity=bar.style.opacity;
-      const tag=tags[i],show=count===2*i+2;
-      tag.style.opacity=show?1:0;
-      tag.setAttribute('aria-hidden',String(!show));
-      // Leave the actual drawing intact during the fade in either direction.
-      if(show){
-        const cue=clamp(age(i*2+1)/320);
-        leader(tag,cue);
-        tag.querySelector('span').style.transform='translateY('+7*(1-smooth(between(cue,.66,1)))+'px)';
-      }
+      el.style.opacity=i?frame:frame*beam;
+      bar.style.top=(50+44*Math.cos(2*Math.PI*sweep))+'%';
+      bar.style.opacity=el.querySelector('b').style.opacity=i?beam:1;
+
+      // A pause on each side of the pointer separates it from scan and speech.
+      const tag=tags[i],cue=between(t,.60,.80);
+      const opacity=cue===0?0:i?1:1-smooth(between(second,.035,.28));
+      tag.style.opacity=opacity;
+      tag.setAttribute('aria-hidden',String(!opacity));
+      leader(tag,cue);
+      tag.querySelector('span').style.transform='translateY('+7*(1-smooth(between(cue,.7,1)))+'px)';
     });
-    if(count && age(count-1)<(count===4?760:count%2?265:605))schedule();
   }
   for(const wave of document.querySelectorAll('.wave,.channel')){
     const group=wave.matches('.channel')?document.createElement('span'):wave;
@@ -856,11 +858,9 @@
     shots.paint(a.id,b?.id,t,angle,seconds,veil);
     if(spin&&!assembling && (!showDemo || a.id==='demo'||t>.99))schedule();
   }
-  // The door, scans and first opening stay under direct scroll control.
-  const at=id=>sceneMap.get(id).start;
-  const anchor=id=>at(id)+.035;
   const ir=sceneMap.get('infrared');
-  const filmStart=at('dialogue-1'),filmEnd=at('dialogue-8')+sceneMap.get('dialogue-8').hold;
+  const storyStart=at('entrance'),storyEnd=at('sound-map')+sceneMap.get('sound-map').hold;
+  const inStory=y=>y>=storyStart-1.5/height && y<=storyEnd+1.5/height;
   const portraits=['spatial-audio','voice-control','bone-conduction','open-ear'];
   let ride=null,wheelStep=null,lastNative=0,headerHidden=false,returning=false;
   function glide(to,ms,mask=false,from=scrollY/height){
@@ -880,11 +880,17 @@
     const {from,to,ms,started,mask}=ride;
     const t=clamp((now-started)/Math.max(ms,1));
     const y=mix(from,to,mask?t:smooth(t));
+    // Keep the photograph still. Repeated scrollTo calls can move the sticky
+    // viewport a frame behind the beam. Commit only the finished slide.
+    if(ride.span?.story && t<1){
+      schedule();
+      return y;
+    }
     scrollTo(0,y*height);ride.y=scrollY;snap=true;
     if(t===1){
       // A reverse reveal ends on the same still as the start of the hold.
       // Restore its anchor to avoid a dead wheel gesture on the way back.
-      if(ride.rest!=null)scrollTo(0,ride.rest*height);
+      if(ride.rest!=null && ride.rest!==to)scrollTo(0,ride.rest*height);
       ride=null;
     }
     else schedule();
@@ -898,9 +904,16 @@
     return {left,right,edge,ms,low:begin?left:step.start,high:end<1?right:next.start+next.hold,
       back:anchor(id),forward:end<1?right:anchor(next.id)};
   }
+  // Keep the original scroll length. Each gesture plays one interval,
+  // independent of the distance travelled by a wheel or finger.
+  const storySpans=[1520,2680,800,2420,800].map((ms,i)=>{
+    const left=dialogueStops[i],right=dialogueStops[i+1];
+    return {story:true,ms,left,right,edge:left,back:left,forward:right,
+      low:i===0?storyStart:left,high:right===dialogueStops.at(-1)?storyEnd:right};
+  });
   const spans=[
     cardSpan('usb-c',800,.54),cardSpan('camera',760),cardSpan('depth',760),
-    cardSpan('infrared',760,0,.25),cardSpan('sound-map',810,.62),
+    cardSpan('infrared',760,0,.25),...storySpans,cardSpan('sound-map',810,.62),
     ...portraits.slice(0,-1).map(id=>cardSpan(id,820))
   ];
   const reverseSpans=spans.slice().reverse();
@@ -916,15 +929,17 @@
     if(reduced.matches || Math.abs(to-from)<.001){
       ride=null;scrollTo(0,rest*height);snap=true;schedule();return;
     }
-    glide(to,clamp(ms*Math.abs(to-from)/(right-left),145,1250),true,from);
+    const duration=span.story && dir<0?ms*.68:ms;
+    glide(to,clamp(duration*Math.abs(to-from)/(right-left),145,Math.max(1250,ms)),true,from);
     ride.span=span;
     ride.rest=rest;
+    if(span.story)ride.y=scrollY;
   }
   function stepInput(dir,distance,repeat){
     const y=scrollY/height,eps=1.5/height;
     if(ride){
       if(!repeat && dir!==Math.sign(ride.to-ride.from)){
-        if(ride.span)turn(ride.span,dir,y);
+        if(ride.span)turn(ride.span,dir,ride.span.story?displayed:y);
         else glide(ride.from,550);
       }
       return true;
@@ -940,6 +955,15 @@
       const enters=dir>0 ? y<right-eps && (y>=low-eps || y+distance>=low)
                          : y>left+eps && (y<=high+eps || y-distance<=high);
       if(!enters)continue;
+      if(span.story){
+        if(repeat)return true;
+        // Arriving from a free scroll lands on the boundary still first.
+        if(!inStory(y)){
+          const stop=dir>0?left:right;
+          glide(stop,clamp(Math.abs(stop-y)*700,120,600));
+          return true;
+        }
+      }
       turn(span,dir,y);
       return true;
     }
@@ -947,28 +971,30 @@
   }
   window.addEventListener('wheel',e=>{
     if(intro||navigating||e.ctrlKey||document.querySelector('dialog[open]'))return;
-    if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){
-      const y=scrollY/height;
-      for(const [lo,hi] of [[filmEnd,at('sound-map')],[at('open-ear'),at('fits')]]){
-        if(!ride && y>=lo-.001 && y<=hi+.08){
-          const dx=e.deltaX*(e.deltaMode===1?32:e.deltaMode===2?height:1);
-          e.preventDefault();scrollTo(0,clamp(scrollY+dx,lo*height,(hi+.035)*height));
-          return;
-        }
+    const y=scrollY/height,sideways=Math.abs(e.deltaX)>Math.abs(e.deltaY);
+    const story=inStory(y);
+    if(sideways && !story){
+      const lo=at('open-ear'),hi=at('fits');
+      if(!ride && y>=lo-.001 && y<=hi+.08){
+        const dx=e.deltaX*(e.deltaMode===1?32:e.deltaMode===2?height:1);
+        e.preventDefault();scrollTo(0,clamp(scrollY+dx,lo*height,(hi+.035)*height));
       }
       return;
     }
-    if(!e.deltaY)return;
-    const dir=Math.sign(e.deltaY),now=performance.now();
-    const distance=Math.abs(e.deltaY)*(e.deltaMode===1?32:e.deltaMode===2?height:1)/height;
+    const amount=sideways?e.deltaX:e.deltaY;
+    if(!amount)return;
+    const dir=Math.sign(amount),now=performance.now();
+    const distance=Math.abs(amount)*(e.deltaMode===1?32:e.deltaMode===2?height:1)/height;
     const delta=distance*height;
+    // Ignore tiny rebounds without discarding a slow, deliberate gesture.
+    if(story && delta<3 && ride && dir!==Math.sign(ride.to-ride.from)){e.preventDefault();return;}
     if(wheelStep && wheelStep.dir===dir && now-wheelStep.last<155){
       const age=now-wheelStep.start;
       const renewed=delta>Math.max(5,wheelStep.delta*1.65) && delta>Math.min(18,wheelStep.peak*.40);
       const sustained=age>=900 && delta>=wheelStep.peak*.55;
       // Consume a decaying trackpad tail without extending the deadline.
       // A new impulse or sustained input can make progress without a pause.
-      if(ride || (!renewed && !sustained && age<1800)){
+      if(ride || (!renewed && (story || (!sustained && age<1800)))){
         wheelStep.last=now;wheelStep.delta=delta;
         wheelStep.peak=Math.max(wheelStep.peak,delta);
         e.preventDefault();return;
@@ -1008,26 +1034,36 @@
     if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
     const sideways=Math.abs(dx)>Math.abs(dy);
     const distance=sideways?dx:dy;
+    if(inStory(swipe.start) && (ride?.span?.story || (distance>0
+      ? swipe.start<at('sound-map') : swipe.start>dialogueStops[0]+1.5/height))){
+      e.preventDefault();
+      if(Math.abs(distance)>=12)swipe.handled=stepInput(Math.sign(distance),Math.abs(distance)/height,false);
+      return;
+    }
     if(sideways){
       // A horizontal drag on either 3D band belongs to its rotation control.
       if(swipe.start>=at('fits') && swipe.start<at('dock'))return;
-      for(const [lo,hi] of [[filmEnd,at('sound-map')],[at('open-ear'),at('fits')]]){
-        if(swipe.start>=lo-.002&&swipe.start<=hi+.04){
-          e.preventDefault();
-          scrollTo(0,clamp(swipe.start+dx/innerWidth*(hi-lo),lo,hi+.035)*height);
-          return;
-        }
+      const lo=at('open-ear'),hi=at('fits');
+      if(swipe.start>=lo-.002&&swipe.start<=hi+.04){
+        e.preventDefault();
+        scrollTo(0,clamp(swipe.start+dx/innerWidth*(hi-lo),lo,hi+.035)*height);
+        return;
       }
     }
-    // On the scans and first opening a finger owns the playhead. Native
-    // fling momentum must not jump past a result or finish the aperture.
-    if(!sideways&&swipe.start>=at('entrance')-.002&&swipe.start<at('spatial-audio')){
+    // Keep free scrubbing on both sides, stopping at the first whole frame.
+    if(!sideways && dy>0 && swipe.start>=ir.start+ir.hold+ir.travel*.25 && swipe.start<storyStart){
+      e.preventDefault();
+      scrollTo(0,Math.min(dialogueStops[0],swipe.start+dy/height)*height);
+      return;
+    }
+    if(!sideways&&swipe.start>=storyStart-.002&&swipe.start<at('spatial-audio')){
       e.preventDefault();
       if(swipe.start>=at('sound-map') && dy>0 && stepInput(1,dy/height,false)){
         swipe.handled=true;
         return;
       }
-      scrollTo(0,Math.min(anchor('spatial-audio'),swipe.start+dy/height)*height);
+      const floor=swipe.start>storyEnd?anchor('sound-map'):0;
+      scrollTo(0,clamp(swipe.start+dy/height,floor,anchor('spatial-audio'))*height);
       return;
     }
     // The horizontal panels keep their swipe gestures outside the dock.
@@ -1071,8 +1107,7 @@
     if(document.hidden)return;
     if(!fontsReady)return;
     if (intro) { playIntro(now); commitVisible(); return; }
-    rideFrame(now);
-    const target=clamp(scrollY/height,0,length+.001);
+    const target=clamp(rideFrame(now)??scrollY/height,0,length+.001);
     if(target<=0)headerHidden=false;
     else if(target!==lastNative)headerHidden=target>lastNative && (target>.31 || returning || headerHidden);
     if(target!==lastNative)returning=target>0&&target<lastNative;
@@ -1140,7 +1175,7 @@
       scatter(1);
       paint(plate,'opacity',1-smooth(between(t,.07,.87)));
     }
-    if(visible.has(dialogue))conversation(scriptLength*between(position,filmStart,filmEnd));
+    if(visible.has(dialogue))conversation(position);
     // Start the eight neighbors just before the center pulls back.
     const gridVisible=(a.id==='city' && t<.43) || (a.id==='hero' && t>.45);
     cityVideos(gridVisible?2:a.id==='hero' && t>0?1:0);
@@ -1255,7 +1290,7 @@
     window.SenseNavigation.dock();document.documentElement.style.overflow='';schedule();
   }
   function go(id,focus=false,edge=''){
-    const mark=[.35,2.55,6.1,13.07,15.65,18.75,25.22,26.95][Number(id.match(/^dialogue-(\d)$/)?.[1])-1];
+    const mark=dialogueMark(id);
     const aliases={'dialogue-3':'dialogue-2','dialogue-6':'dialogue-5','dialogue-7':'dialogue-8','pulse-1':'sound-map','pulse-2':'sound-map'};
     id=aliases[id]||id;
     const step=sceneMap.get(id);
@@ -1264,7 +1299,7 @@
     ride=null;wheelStep=null;
     snap=true;
     if(id==='demo')window.dispatchEvent(new Event('sense-demo'));
-    const top=(mark?mix(filmStart,filmEnd,mark/scriptLength):step.start+Math.min(.035,step.hold/2))*height;
+    const top=(mark??(step.start+Math.min(.035,step.hold/2)))*height;
     headerHidden=id!=='hero';lastNative=Math.round(top)/height;
     window.scrollTo({top,behavior:'instant'});lastNative=scrollY/height;schedule();
     focusTarget=focus?id:'';focusEdge=edge;
@@ -1327,6 +1362,17 @@
   });
   window.addEventListener('pageshow',()=>{if(location.hash)go(location.hash.slice(1));else if(scrollY>2)finishIntro();schedule();});
   window.addEventListener('scroll',schedule,{passive:true});
+  // A scrollbar drag bypasses wheel and touch. Finish the partial slide
+  // after release, except when opening an explicit scan-frame link.
+  window.addEventListener('scrollend',()=>{
+    const y=scrollY/height,eps=1.5/height;
+    if(ride||intro||navigating||y<=dialogueStops[0]||y>=dialogueStops.at(-1))return;
+    if(dialogueStops.some(stop=>Math.abs(stop-y)<=eps))return;
+    const mark=dialogueMark(location.hash.slice(1));
+    if(mark && Math.abs(mark-y)<=eps)return;
+    const back=y===lastNative?returning:y<lastNative;
+    stepInput(back?-1:1,0,false);
+  });
   window.addEventListener('resize',()=>{
     const pos=lastNative||scrollY/height;
     snap=true;size();scrollTo(0,pos*height);lastNative=scrollY/height;if(ride)ride.y=scrollY;
@@ -1336,7 +1382,12 @@
     if(document.hidden)cityVideos(0);
     else{previousPosition=-1;schedule();}
   });
-  reduced.addEventListener('change',()=>{ride=null;previousPosition=-1;if(reduced.matches&&intro)finishIntro();schedule();});
+  reduced.addEventListener('change',()=>{
+    if(ride?.span?.story)scrollTo(0,ride.to*height);
+    ride=null;previousPosition=-1;
+    if(reduced.matches&&intro)finishIntro();
+    schedule();
+  });
   const focusable=node=>[...node.querySelectorAll('a[href],button:not([disabled]),input:not([disabled])')].filter(n=>!n.closest('[inert],[hidden]')&&n.getClientRects().length);
   document.addEventListener('keydown', e => {
     if(e.key!=='Tab' || document.querySelector('dialog[open]') || intro || navigating) return;

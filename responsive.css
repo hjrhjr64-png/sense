@@ -141,12 +141,20 @@
   .optic-body > p:last-child { top:71.2% !important; font-size:var(--body) !important; }
   :is(#camera,#depth,#infrared) > p:nth-of-type(1) { top:calc(var(--opt) + 5%) !important; font-size:48px !important; }
   :is(#camera,#depth,#infrared) > p:nth-of-type(2) { top:calc(var(--opt) + 5%) !important; }
+  /* The returning menu shares the top row with the voice status. */
+  #dialogue-1.is-visible ~ .floating-header nav {
+    translate:calc(50vw - 50% - var(--g)) calc(var(--doorTop)/2 - var(--menu) - 50%);
+  }
+  #entrance.is-visible ~ .floating-header nav { transition:translate .3s var(--ease-out); }
   #dialogue-1 .messages { top:calc(var(--doorTop) + var(--doorH) + var(--vh)*2.84); }
   .messages > div { padding:calc(11 * var(--u)) calc(16 * var(--u)) calc(17 * var(--u)); font-size:var(--body); line-height:1.29; border-radius:14px; }
   .messages > div:first-child { width:min(100%,max(222px,224 * var(--u))); }
   .messages > div:nth-child(2) { width:min(100%,max(242px,242 * var(--u))); }
   .messages > div:nth-child(3) { width:min(100%,max(266px,276 * var(--u))); }
   .messages > div:nth-child(4) { width:min(100%,147 * var(--u)); }
+}
+@media (max-aspect-ratio:28/25) and (max-width:359px) {
+  #dialogue-1 .voice-status { font-size:12px; padding-inline:8px; gap:6px; }
 }
 @media (max-aspect-ratio:28/25) {
   #sound-map > p,#kits > p:nth-of-type(-n+2),:is(#dock,#alignment,#charging) > p,#fits > div > p:nth-of-type(-n+2),[data-name^="Посадка /"] > p {
