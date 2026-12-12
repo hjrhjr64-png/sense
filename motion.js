@@ -405,6 +405,8 @@
   const tilePoster=bg.querySelector('img'), tiles=bg.querySelector('canvas').getContext('2d');
   // Horizontal focal points keep the subjects in view on portrait screens.
   const tileFocus=[.64,.405,.20,.33,.45,.68,.50,.59];
+  // Map each source clip to a grid cell. Row three shows bridge, station, cane.
+  const tileTargets=[0,1,2,3,5,8,7,6];
   const frame=document.createElement('canvas');
   frame.width=1280;frame.height=1440;
   const frameContext=frame.getContext('2d',{alpha:false});
@@ -414,8 +416,8 @@
     const source=playing?frame:tilePoster;
     if(playing)frameContext.drawImage(tileFilm,0,0);
     const w=640*inkY,h=360*inkX;
-    for(let i=0;i<8;i++){
-      const target=i<4?i:i+1;
+    for(let i=0;i<tileTargets.length;i++){
+      const target=tileTargets[i];
       tiles.drawImage(source,(i%2)*640+(640-w)*tileFocus[i],(i>>1)*360+(360-h)/2,
         w,h,(target%3)*640,Math.floor(target/3)*360,640,360);
     }
