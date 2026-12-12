@@ -149,6 +149,13 @@
   }
   const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
   if(!context || !window.DecompressionStream || (background&&!self.createImageBitmap))return unsupported();
+  // Start the exterior alongside Three and the light maps. The exported
+  // script can finish before the renderer is ready to decode its data.
+  let earlyShell;
+  if(background){
+    window.SenseGeometry={receive:(...args)=>{earlyShell=args;}};
+    request('shell');
+  }
   try {
     await Promise.all(['assets/models/occlusion.js','assets/models/display.js','vendor/three.js'].map(load));
   } catch(error) {
@@ -639,5 +646,9 @@
     request(group);
   }
   Object.assign(studio,{begin,draw,end,prepare,has:available});
-  for(const group of wanted)request(group);
+  if(earlyShell){
+    window.SenseGeometry.receive(...earlyShell);
+    earlyShell=null;
+  }
+  for(const group of wanted)if(!background || group!=='shell')request(group);
 });

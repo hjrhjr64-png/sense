@@ -1191,12 +1191,14 @@
         shots.paint('hero',null,0);
         studio.canvas.style.zIndex='2';heroDirty=false;
       }
-      if(!settledIntro && ms>=380)bufferWalk();
+      if(!settledIntro && ms>=380)street.querySelector('img').loading='eager';
       settledIntro=ms>=380;
     }
-    if(ms>=4000 && !streetPrimed){
+    // Give the exterior a head start on constrained links, but leave at
+    // least four seconds to buffer the film before the first scroll.
+    if(!streetPrimed && ms>=380 && (hasExterior() || ms>=5500)){
       streetPrimed=true;
-      street.querySelector('img').loading='eager';
+      bufferWalk();
     }
     const q=(start,end)=>smooth(between(ms,start,end));
     const value=String(Math.min(100,Math.floor(ms/80))).padStart(3,'0');
