@@ -433,6 +433,11 @@
   tileFilm.addEventListener('error',drawCityTiles);
   walkFilm.addEventListener('playing',()=>walkFilm.classList.add('playing'));
   walkFilm.addEventListener('error',()=>walkFilm.classList.remove('playing'));
+  // Buffer the walk during the intro so the first sliver of the lens can move.
+  if(!reduced.matches && (!location.hash || location.hash==='#hero')){
+    walkFilm.preload='auto';
+    walkFilm.src=walkFilm.dataset.loop;
+  }
   let videoMode=0;
   function cityVideos(mode){
     if(reduced.matches || document.hidden)mode=0;
@@ -1136,7 +1141,7 @@
     if(visible.has(dialogue))conversation(scriptLength*between(position,filmStart,filmEnd));
     // Start the eight neighbors just before the center pulls back.
     const gridVisible=(a.id==='city' && t<.43) || (a.id==='hero' && t>.45);
-    cityVideos(gridVisible?2:a.id==='hero' && t>.015?1:0);
+    cityVideos(gridVisible?2:a.id==='hero' && t>0?1:0);
     for(const n of headerLabels)paint(n,'opacity',a.id==='hero'?1-smooth(between(t,0,.17)):0);
     inspectClip.hidden=!(a.id==='hero' && t===0 && hasExterior());
     if(reduced.matches){
