@@ -843,6 +843,14 @@
     if(intro||navigating||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.target.closest('dialog,button,input,textarea,select,[contenteditable]'))return;
     if(['Home','End'].includes(e.key)){ride=null;return;}
     const d={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1,PageUp:-1,PageDown:1,' ':e.shiftKey?-1:1}[e.key];
+    // Tablet WebKit does not always provide native keyboard scrolling.
+    // Apply just the requested distance, never jump to the next pose.
+    const y=scrollY/height;
+    if(d && layout.compact && !ride && y>=at('fits') && y<at('kits')+sceneMap.get('kits').hold){
+      e.preventDefault();
+      scrollBy(0,d*(e.key.startsWith('Arrow')?40:.85*height));
+      return;
+    }
     if(d && stepInput(d,e.key.startsWith('Arrow')?.05:1,e.repeat))e.preventDefault();
   });
   let swipe;
