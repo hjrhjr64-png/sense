@@ -280,14 +280,23 @@
   const tags=[...dialogue.querySelectorAll('.tag')];
   const dialogueStops=['entrance','dialogue-2','dialogue-4','dialogue-5','dialogue-8','sound-map'].map(anchor);
   const [,askDoor,foundDoor,askNumber,foundNumber]=dialogueStops;
-  const dialogueLinks=[at('dialogue-1')+.01,askDoor,mix(askDoor,foundDoor,.20),foundDoor,
-    askNumber,mix(askNumber,foundNumber,.20),mix(askNumber,foundNumber,.965),foundNumber];
+  // Double only the sweep. The frame, pointer, pauses and reply keep their
+  // original durations. Map linked poses back to the longer slide as well.
+  const sweepStart=.10,sweepEnd=.50,extraSweep=sweepEnd-sweepStart;
+  const scanDuration=ms=>ms*(1+extraSweep);
+  const scanMark=t=>(t+extraSweep*between(t,sweepStart,sweepEnd))/(1+extraSweep);
+  function scanProgress(position,start,end){
+    const time=between(position,start,end)*(1+extraSweep);
+    return time-extraSweep*between(time,sweepStart,sweepEnd+extraSweep);
+  }
+  const dialogueLinks=[at('dialogue-1')+.01,askDoor,mix(askDoor,foundDoor,scanMark(.20)),foundDoor,
+    askNumber,mix(askNumber,foundNumber,scanMark(.20)),mix(askNumber,foundNumber,scanMark(.965)),foundNumber];
   const dialogueMark=id=>dialogueLinks[Number(id.match(/^dialogue-(\d)$/)?.[1])-1];
   function conversation(position){
     const first=between(position,at('dialogue-1'),askDoor);
-    const door=between(position,askDoor,foundDoor);
+    const door=scanProgress(position,askDoor,foundDoor);
     const second=between(position,foundDoor,askNumber);
-    const number=between(position,askNumber,foundNumber);
+    const number=scanProgress(position,askNumber,foundNumber);
     const phase=number>=.98?'dialogue-complete':number>=.56?'number-found':number>=.02?'reading-sign':
       second>=.37?'listening':door>=.56?'entrance-found':door>=.02?'locating-entrance':
       first>=.08?'listening':'voice-assist';
@@ -308,8 +317,8 @@
       // One full sweep from the lower edge to the top and back.
       // The cosine slows the beam at both edges before it fades out.
       const frame=smooth(between(t,.035,.095));
-      const sweep=between(t,.10,.50);
-      const beam=1-smooth(between(t,.50,.55));
+      const sweep=between(t,sweepStart,sweepEnd);
+      const beam=1-smooth(between(t,sweepEnd,.55));
       const bar=el.querySelector('i');
       el.style.opacity=i?frame:frame*beam;
       bar.style.top=(50+44*Math.cos(2*Math.PI*sweep))+'%';
@@ -906,7 +915,7 @@
   }
   // Keep the original scroll length. Each gesture plays one interval,
   // independent of the distance travelled by a wheel or finger.
-  const storySpans=[1520,2680,800,2420,800].map((ms,i)=>{
+  const storySpans=[1520,scanDuration(2680),800,scanDuration(2420),800].map((ms,i)=>{
     const left=dialogueStops[i],right=dialogueStops[i+1];
     return {story:true,ms,left,right,edge:left,back:left,forward:right,
       low:i===0?storyStart:left,high:right===dialogueStops.at(-1)?storyEnd:right};
