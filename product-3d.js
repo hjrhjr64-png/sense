@@ -1,11 +1,48 @@
 /* One Z-up studio and one camera render the original Blender meshes in every shot. */
-(() => {
+(async () => {
   'use strict';
-  const T = window.SenseEngine;
   const canvas = document.createElement('canvas');
   canvas.className = 'live-product';
   canvas.setAttribute('aria-hidden', 'true');
   document.querySelector('.stage').append(canvas);
+  // The intro and static posters work independently of the 3D engine.
+  // Keep the same studio reference for shots.js, including early deep links.
+  const paths = {
+    shell:'assets/models/shell.js', clip:'assets/models/clip.js',
+    accessories:'assets/models/accessories.js'
+  };
+  const wanted = new Set(['shell']);
+  const studio = window.SenseStudio = {
+    canvas, begin:()=>false, has:()=>false,
+    prepare(group){ wanted.add(group); }
+  };
+  function load(src){
+    return new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=src+'?v=finish5';
+      script.fetchPriority='low';
+      script.onload=resolve;
+      script.onerror=()=>reject(new Error(src));
+      document.head.append(script);
+    });
+  }
+  // Let the first visible frame reach the screen before allocating a GPU context.
+  await new Promise(resolve=>{
+    studio.start=()=>{
+      studio.start=null;
+      requestAnimationFrame(()=>requestAnimationFrame(resolve));
+    };
+  });
+  const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
+  if(!context || !window.DecompressionStream){canvas.hidden=true;return;}
+  try {
+    await Promise.all(['vendor/three.js','assets/models/occlusion.js','assets/models/display.js'].map(load));
+  } catch(error) {
+    canvas.hidden=true;
+    console.warn('SENSE static previews',error);
+    return;
+  }
+  const T = window.SenseEngine;
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1,1,1,-1,.1,2400);
   camera.up.set(0,0,1);
@@ -48,7 +85,7 @@
   }
 
   try {
-    renderer = new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
+    renderer = new T.WebGLRenderer({canvas,context,alpha:true,antialias:true,powerPreference:'high-performance'});
     renderer.setClearColor(0,0);
     renderer.autoClear = false;
     renderer.info.autoReset = false;
@@ -63,15 +100,24 @@
     fill.position.set(-105,-250,185);scene.add(fill);
   } catch {
     canvas.hidden = true;
+    return;
   }
   const changed = () => window.dispatchEvent(new Event('sense-model'));
+  function syncPosters(){
+    const available=name=>!canvas.hidden&&products.has(name);
+    const classes=document.documentElement.classList;
+    classes.toggle('has-shell',available('shell'));
+    classes.toggle('has-clip',available('clip'));
+    // A dock or kit without its clip must keep the complete still.
+    classes.toggle('has-accessories',available('rear')&&(available('shell')||available('clip')));
+    changed();
+  }
   canvas.addEventListener('webglcontextlost',event=>{
-    event.preventDefault();document.documentElement.classList.remove('has-clip','has-accessories');canvas.hidden=true;changed();
+    event.preventDefault();canvas.hidden=true;syncPosters();
   });
   canvas.addEventListener('webglcontextrestored',()=>{
     canvas.hidden=false;
-    for(const name of ['clip','accessories'])if(products.has(name==='clip'?'clip':'rear'))document.documentElement.classList.add('has-'+name);
-    changed();
+    syncPosters();
   });
   const contactMaps=new Map();
   function contactField(name){
@@ -347,7 +393,13 @@
     if(groupName==='shell')renderer.compileAsync?.(products.get('shell'),camera,scene).catch(error=>console.warn('SENSE shader warm-up',error));
     if(groupName==='shell')actors.get('shell/jaw')?.position.fromArray(data.jaw);
     if(groupName==='clip'){
-      tracks=Object.entries(data.tracks).map(([name,samples])=>[actors.get('clip/'+name),samples]);
+      tracks=Object.entries(data.tracks).map(([name,samples])=>{
+        const actor=actors.get('clip/'+name);
+        // Keep the assembled dimensions, including the thin glass axis.
+        // Only position and rotation change during the exploded view.
+        actor?.scale.fromArray(samples[0],7);
+        return [actor,samples];
+      });
       // Compile the translucent cover when the mesh is decoded.
       // Its first visible return otherwise pauses the infrared transition.
       const cover=actors.get('clip/frontCover');
@@ -363,8 +415,7 @@
       jawPivot=data.jaw;
       actors.get('clip/jaw')?.position.fromArray(jawPivot);
     }
-    document.documentElement.classList.add('has-'+groupName);
-    changed();
+    syncPosters();
   }
   window.SenseGeometry={receive:(...args)=>receive(...args).catch(error=>console.error('SENSE model',error))};
   const mix=(a,b,t)=>a+(b-a)*t;
@@ -381,7 +432,6 @@
       actor.position.set(mix(a[0],b[0],f),mix(a[1],b[1],f),mix(a[2],b[2],f));
       rotateFrom.fromArray(a,3);rotateTo.fromArray(b,3);
       actor.quaternion.slerpQuaternions(rotateFrom,rotateTo,f);
-      actor.scale.set(mix(a[7],b[7],f),mix(a[8],b[8],f),mix(a[9],b[9],f));
     }
     const alpha=1-Math.min(1,Math.max(0,(frame-13)/18),Math.max(0,(155-frame)/21));
     const cover=actors.get('clip/frontCover');
@@ -396,7 +446,7 @@
     }
   }
   function begin(){
-    if(!renderer||canvas.hidden)return false;
+    if(!renderer||canvas.hidden||(!products.has('shell')&&!products.has('clip')))return false;
     const w=innerWidth,h=innerHeight;
     if(w!==physicalWidth || h!==physicalHeight){
       physicalWidth=w;physicalHeight=h;
@@ -417,12 +467,14 @@
   // The slot center follows the layout grid. Millimetres project isotropically,
   // even when the desktop window has a different aspect ratio than the Figma frame.
   function draw({parts,cx,cy,unit,az=0,el=0,focus=[0,0,0],frame=0,jaw=0,scissor,roll=0}){
-    if(!renderer||canvas.hidden||!products.has(parts[0][0]))return false;
+    if(!renderer||canvas.hidden)return false;
+    const sealed=(frame<12||frame>=156)&&products.has('shell');
+    if(!products.has(parts[0][0]) && !(sealed&&parts[0][0]==='clip'))return false;
     for(const product of products.values())product.visible=false;
     for(const [name,position,rotation] of parts){
-      const sealed=name==='clip'&&(frame<12||frame>=156)&&products.has('shell');
-      const product=products.get(sealed?'shell':name);
-      if(sealed && actors.has('shell/jaw'))actors.get('shell/jaw').rotation.x=jaw*Math.PI/180;
+      const exterior=sealed&&name==='clip';
+      const product=products.get(exterior?'shell':name);
+      if(exterior && actors.has('shell/jaw'))actors.get('shell/jaw').rotation.x=jaw*Math.PI/180;
       if(!product)continue;
       product.visible=true;product.position.fromArray(position||[0,0,0]);product.rotation.set(...(rotation||[0,0,0]));
       if(name==='clip')optics(frame,jaw);
@@ -446,5 +498,14 @@
     canvas.dataset.triangles=String(triangles);
     canvas.style.visibility=calls?'visible':'hidden';
   }
-  window.SenseStudio={begin,draw,end,canvas,has:name=>Boolean(renderer&&!canvas.hidden&&products.has(name))};
+  function request(group){
+    load(paths[group]).catch(error=>console.warn('SENSE static preview',error));
+  }
+  function prepare(group){
+    if(wanted.has(group))return;
+    wanted.add(group);
+    request(group);
+  }
+  Object.assign(studio,{begin,draw,end,prepare,has:name=>!canvas.hidden&&products.has(name)});
+  for(const group of wanted)request(group);
 })();

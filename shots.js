@@ -191,17 +191,25 @@
     body([orbit,tilt,unit,x,540-202*joined,0,2,0,0,0],{roll:-9*settle});
   }
   function paint(a,b,t,angle=0,elapsed=0,veil=1){
-    if(!studio.begin())return;
     if(dragScene!==a){dragScene=a;dragAngle=dragPitch=0;}
     const sc=studio.canvas.style;
-    if(a==='hero'){
-      const l=lens(t);
-      if(t<.51){
-        const manual=1-ease(progress(t,0,.075));
-        body([dragAngle*manual,dragPitch*manual,(L.mobile?L.hero[2]:hero[2])*l.zoom,l.cx,l.bodyY,0,0,0,0,0]);
+    // The mask passes between photographs only. Do not clear a full
+    // WebGL framebuffer every frame while the studio is off screen.
+    if(a==='spatial-audio'||a==='voice-control'||a==='bone-conduction'||
+       a==='entrance'||(a.startsWith('dialogue-')&&!(a==='dialogue-8'&&t))||
+       (a==='hero'&&t>=.51)||(!t&&(a==='city'||a==='open-ear'||a==='faq'))||a==='footer'){
+      if(sc.visibility!=='hidden'){
+        sc.visibility='hidden';
+        studio.canvas.dataset.drawCalls=studio.canvas.dataset.triangles='0';
       }
+      return;
+    }
+    if(!studio.begin())return;
+    if((a==='demo'||a==='faq')&&!studio.has('dock')){studio.end();return;}
+    if(a==='hero'){
+      const l=lens(t),manual=1-ease(progress(t,0,.075));
+      body([dragAngle*manual,dragPitch*manual,(L.mobile?L.hero[2]:hero[2])*l.zoom,l.cx,l.bodyY,0,0,0,0,0]);
     }else if(tracks[a]){
-      if(a==='city'&&!t){studio.end();return;}
       let q=ease(t);
       if(a==='city'){
         q=ease(progress(t,.285,.89));sc.opacity=String(ease(progress(t,.235,.32)));
@@ -250,7 +258,8 @@
           start=start.map((v,i)=>mix(v,middle[i],pull));
         }
         if(a==='camera'||a==='depth')start=end=optical;
-        if(a==='infrared'){start=optical;end=landing;u=ease(progress(t,0,.225));}
+        // The outgoing mobile card must clear the centre before the model drops.
+        if(a==='infrared'){start=optical;end=landing;u=ease(progress(t,.12,.25));}
         pose[3]=mix(start[0],end[0],u);pose[4]=mix(start[1],end[1],u);pose[2]=mix(start[2],end[2],u);
         if(a==='city'||a==='main-button'||a==='voice-button'||a==='spring-clip'||a==='usb-c'){
           // Keep the rear jaw out of the side-button macro crops.

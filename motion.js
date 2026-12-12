@@ -96,15 +96,22 @@
   const decoded = new WeakMap();
   function prepareImages(scene) {
     if (!decoded.has(scene)) {
-      const images=[...scene.querySelectorAll('img')];
-      for(const image of images)image.loading='eager';
-      const status={ready:images.length===0};
-      decoded.set(scene,status);
-      if(images.length)status.pending=Promise.allSettled(images.map(image=>image.decode())).then(()=>{
-        status.ready=true;schedule();
+      const images=[...scene.querySelectorAll('img')].filter(image=>{
+        // The surrounding grid is still fully masked during the lens zoom.
+        if(scene.id==='city' && image.closest('.city-tiles')){
+          image.loading='eager';return false;
+        }
+        const poster=image.closest('[data-poster]');
+        if(!poster || scene.id==='hero')return true;
+        const classes=document.documentElement.classList;
+        if(classes.contains('has-'+poster.dataset.poster))return false;
+        return !classes.contains('has-shell') || !poster.classList.contains('pose-poster');
       });
+      for(const image of images)image.loading='eager';
+      const pending=images.length?Promise.allSettled(images.map(image=>image.decode())).then(schedule):Promise.resolve();
+      decoded.set(scene,pending);
     }
-    return decoded.get(scene).ready;
+    return decoded.get(scene);
   }
   let fontsReady=false;
   Promise.allSettled(['400 18px Inter','500 64px Inter','700 28px Inter','500 16px "Geist Mono"','600 192px Archivo'].map(face=>document.fonts.load(face))).then(()=>{
@@ -158,7 +165,7 @@
   // Entry is a scroll threshold, but the animation runs to completion on its own.
   const entrances={
     city:.50,'main-button':.90,'voice-button':.84,'spring-clip':.86,'usb-c':.87,
-    camera:.78,depth:.58,infrared:.58,'sound-map':.76,
+    camera:.61,depth:.20,infrared:.20,'sound-map':.76,
     'spatial-audio':.96,'voice-control':.96,'bone-conduction':.96,'open-ear':.96,
     fits:.86,dock:.81,alignment:.94,charging:.86,kits:.88
   };
@@ -186,7 +193,7 @@
         if(optics){
           // The index and spectrum label travel with the card. They share
           // the title's mask timing, even after an orientation change.
-          start=label.matches('.optic-note')?325:label.closest('.optic-body')&&!label.matches('[role=heading]')?115:0;
+          start=label.matches('.optic-note')?125:label.closest('.optic-body')&&!label.matches('[role=heading]')?65:0;
         }
         row.classList.add('rise-in');
         row.style.setProperty('--delay',start+'ms');
@@ -204,7 +211,7 @@
         add(scene,0,320,(el,q)=>{track.veil=q;});
       }
       const power=!!scene.querySelector('.dock-details');
-      const duration=power?280:scene.id==='kits'?390:590;
+      const duration=power?280:scene.querySelector('.optic-body')?360:scene.id==='kits'?390:590;
       for(const row of scene.querySelectorAll('.rise-in')){
         add(row,parseFloat(row.style.getPropertyValue('--delay')),duration,(el,q)=>{
           el.style.transform='translateY('+130*(1-q)+'%)';
@@ -259,50 +266,6 @@
   }
   for(const [i,dot] of [...document.querySelectorAll('[data-name^="Импульс"]')].entries()){
     dot.style.animationDelay=(i*315)+'ms';
-  }
-  const clips=[...document.querySelectorAll('#city video')];
-  // One decoded 2x4 atlas supplies the eight surrounding tiles. Each
-  // crop is computed in the tile's aspect ratio, independently of zoom.
-  const gridVideo=document.querySelector('.city-tiles video');
-  const gridCanvas=document.querySelector('.city-tiles canvas');
-  const gridContext=gridCanvas.getContext('2d');
-  // Read each video frame once. The eight crops share the decoded pixels.
-  const gridFrame=document.createElement('canvas');
-  gridFrame.width=1280;gridFrame.height=1440;
-  const frameContext=gridFrame.getContext('2d',{alpha:false});
-  function paintGrid(){
-    if(gridVideo.paused || gridVideo.readyState<2)return;
-    frameContext.drawImage(gridVideo,0,0);
-    const w=640*inkY,h=360*inkX;
-    for(let i=0;i<8;i++){
-      const target=i<4?i:i+1;
-      gridContext.drawImage(gridFrame,640*(i%2)+(640-w)/2,360*(i>>1)+(360-h)/2,
-        w,h,(target%3)*640,Math.floor(target/3)*360,640,360);
-    }
-    gridCanvas.classList.add('playing');
-  }
-  if(gridVideo.requestVideoFrameCallback){
-    const onFrame=()=>{paintGrid();gridVideo.requestVideoFrameCallback(onFrame);};
-    gridVideo.requestVideoFrameCallback(onFrame);
-  }else{
-    gridVideo.addEventListener('timeupdate',paintGrid);
-  }
-  let videoMode='';
-  function cityVideos(mode){
-    if(document.hidden||reduced.matches)mode='';
-    if(mode===videoMode)return;
-    videoMode=mode;
-    for(const video of clips){
-      const on=mode==='grid' || mode==='solo'&&video.parentElement===street;
-      if(on){
-        if(!video.hasAttribute('src')){
-          video.muted=true;
-          video.addEventListener('playing',()=>video.classList.add('playing'),{once:true});
-          video.src=video.dataset.loop;
-        }
-        video.play().catch(()=>{});
-      }else video.pause();
-    }
   }
   const dialogue=byId('dialogue-1');
   const messages=[...dialogue.querySelector('.messages').children];
@@ -382,6 +345,14 @@
   stage.append(plate);
   const ctx=plate.getContext('2d');
   const studio=window.SenseStudio,shots=window.SenseShots;
+  const hasExterior=()=>studio.has('shell')||studio.has('clip');
+  function prepareModels(id){
+    const step=sceneMap.get(id);
+    if(!step)return;
+    if(step.start>=at('city') && step.start<=at('infrared'))studio.prepare('clip');
+    if(step.start>=at('usb-c') && step.start<=at('entrance'))prepareContours();
+    if(step.start>=at('usb-c'))studio.prepare('accessories');
+  }
   function translate(node,x,y){
     if(layout.mobile){x*=layout.sx;y*=layout.sy;}
     paint(node,'translate',x.toFixed(2)+'px '+y.toFixed(2)+'px');
@@ -431,8 +402,7 @@
   const people=new Intl.NumberFormat('en-US');
   function streetSequence(a,b,t){
     const l=shots.lens(t), reveal=smooth(between(t,0,.115));
-    // One continuous scale for all nine cells. The atlas starts decoding
-    // while the centre shot still covers the full window.
+    // Only the scroll position changes the framing of the still photographs.
     const grid=smooth(between(t,.58,.99));
     paint(b,'opacity',reveal);paint(b,'z-index',6);
     const diameter=Math.max(2,l.w*reveal);
@@ -450,7 +420,7 @@
     const counter=total.querySelector('.copy-line'),value=people.format(count);
     if(counter.textContent!==value)counter.textContent=value;
     const fallback=layer(a,'628:12568');
-    if(!studio.has('clip')){
+    if(!hasExterior()){
       paint(fallback,'left',(l.cx-216)+'px');paint(fallback,'top',(l.bodyY-302)+'px');
       paint(fallback,'transform','scale('+l.zoom+')');paint(fallback,'transform-origin','center');
     }
@@ -471,55 +441,154 @@
   }
   // Use the approved scanner SVG as a set of destinations, not a second cloud.
   let inkX=1,inkY=1,contours=[];
-  fetch('assets/entrance-contours.svg').then(r=>r.text()).then(svg=>{
-    contours=[...svg.matchAll(/M([\d.]+) ([\d.]+)H/g)].map(([,x,y])=>[+x,+y]);
-    if(contours.length){
-      // Give every remaining return a nearby location on the same edges.
-      const count=contours.length;
-      for(let i=count;i<samples.length;i++){
-        const [x,y]=contours[i%count],d=samples[i];
-        contours.push([x+2.4*Math.cos(d.phase),y+2.4*Math.sin(d.phase)]);
+  let contoursRequested=false;
+  function prepareContours(){
+    if(contoursRequested)return;
+    contoursRequested=true;
+    fetch('assets/entrance-contours.svg').then(r=>r.text()).then(svg=>{
+      contours=[...svg.matchAll(/M([\d.]+) ([\d.]+)H/g)].map(([,x,y])=>[+x,+y]);
+      if(contours.length){
+        // Give every remaining return a nearby location on the same edges.
+        const count=contours.length;
+        for(let i=count;i<samples.length;i++){
+          const [x,y]=contours[i%count],d=samples[i];
+          contours.push([x+2.4*Math.cos(d.phase),y+2.4*Math.sin(d.phase)]);
+        }
+        byId('entrance').classList.add('live-returns');
+        schedule();
       }
-      byId('entrance').classList.add('live-returns');
-      schedule();
-    }
-  }).catch(()=>{}); // The original still is also the offline fallback.
+    }).catch(()=>{}); // The original still is also the offline fallback.
+  }
 
-  function scan(context,t,outward){
+  // The outline is local to the page. Extra surface samples never block the counter.
+  let streetPoints;
+  function loadWalk(){
+    if(!intro || !samples.length || !window.SenseWalk)return;
+    const {outline,edges}=window.SenseWalk();
+    if(outline.length!==samples.length)return;
+    streetPoints={outline,edges,detail:null,arrival:-1};
+    // Start the optional detail layer after the first paint.
+    setTimeout(()=>{
+      if(!intro)return;
+      fetch('assets/walk.bin?v=4',{priority:'high'}).then(r=>r.ok?r.arrayBuffer():null).then(buffer=>{
+        if(!streetPoints || buffer?.byteLength!==samples.length*1.5*Uint32Array.BYTES_PER_ELEMENT)return;
+        streetPoints.detail=new Uint32Array(buffer);
+      }).catch(()=>{}); // The local outline can complete the entire animation.
+    },270);
+  }
+
+  function scanStreet(context,t){
+    const {mobile,w,h,sx,sy}=layout;
+    const [cx,cy,unit]=mobile?layout.hero:[967,570,11.6];
+    const k=unit/11.6,dotScale=mobile?Math.max(1,k):1;
+    const street=streetPoints;
+    if(street?.detail && street.arrival<0 && t<.44)street.arrival=t;
+    // A single focal length preserves circular clocks on every aspect ratio.
+    // The canopy, side wings and paving extend beyond the photographic frame.
+    const landscape=smooth(between(w/h,.83,1.56));
+    const spacing=Math.min(h*mix(.93,1.105,landscape)/941,w/714);
+    const pixelX=spacing/sx,pixelY=spacing/sy;
+    const horizon=540+mix(26,90,landscape)*pixelY;
+    // Keep a branch in the upper frame when the portrait crop loses the tree trunk.
+    const canopy=mobile?Math.max(0,636-horizon/pixelY):0;
     context.fillStyle='#fff';
-    const fade=outward?smooth(between(t,.395,.5)):1;
+    function project(points,layer){
+      const extra=layer!==0;
+      const count=points?points.length:samples.length;
+      const arrived=layer===1?Math.max(.052,street.arrival):0;
+      // Preserve the last half of the intro if detail arrives on a slow connection.
+      const windowLength=extra?Math.min(.354,.49-arrived):.275;
+      const revealTime=(t-arrived)/windowLength;
+      if(revealTime<=0 && points)return;
+      for(let i=0;i<count;i++){
+        const d=samples[i%samples.length];
+        if(layer===2 && d.depth>.37)continue;
+        let x=cx+(d.x-967)*inkX*k,y=cy+(d.y-570)*inkY*k;
+        let light=d.alpha*.87,size=d.size*dotScale,clock=false;
+        if(points && t<.97){
+          // Seeded per point, independent of position and frame rate.
+          // Let the outline emerge first, then fill in the surface texture.
+          let opacity=1;
+          if(revealTime<1){
+            const jitter=extra?d.lag/.105:d.birth/.415;
+            const start=.84*(extra?jitter:jitter*jitter);
+            opacity=smooth((revealTime-start)/(d.flight*2.4));
+            if(!opacity)continue;
+          }
+          // Packed coordinates in the extended reference plane, inverse depth and reflectance.
+          const bits=points[i],u=(bits&4095)-1200,v=(bits>>>12&2047)-430;
+          const z=(bits>>>23&31)/31,brightness=(bits>>>28)/15;
+          // Anchor each return to the same screen position until assembly.
+          const dx=960+(u-836)*pixelX;
+          const leaves=v<235 && u<1008?canopy*(1-smooth(between(v,60,235))):0;
+          const dy=horizon+(v+leaves-616)*pixelY;
+          if((extra || t<=.50) && (dx<-14 || dx>1920 || dy<-14 || dy>1080))continue;
+          const lag=.128*Math.max(0,1-Math.abs(u-836)/836)+.084*z+d.lag*.36;
+          const lift=between(t,.50+lag,.76+lag*.82);
+          const gather=smooth(lift);
+          const strength=extra?1-smooth(lift*1.95):1;
+          if(!strength)continue;
+          const twist=gather*(1-gather)*d.drift*6;
+          const angle=d.phase+t*4.2;
+          x=gather?mix(dx,x,gather)+twist*Math.cos(angle):dx;
+          y=gather?mix(dy,y,gather)+twist*Math.sin(angle):dy;
+          if(x<-20 || x>1920 || y<-20 || y>1080)continue;
+          clock=(u-1094)**2+(v-266)**2<39**2 && gather<.02;
+          const corner=between(x,mobile?820:418,mobile?970:607);
+          const counter=mobile?between(912-y,0,47):between(841-y,0,128);
+          const header=mix(between(y,57,123),1,between(Math.min(x,1920-x),mobile?Math.min(790,220/sx):256,mobile?Math.min(960,278/sx):420));
+          const footer=mix(between(1030-y,0,74),1,between(1920-x,mobile?580:184,mobile?790:340));
+          const mask=Math.min(header,footer,mix(counter,1,corner));
+          const glow=clock?Math.min(1,brightness*1.38):brightness;
+          light=mix(glow*mask,light,gather)*strength*opacity;
+          size=mix((2.02+glow*.95+z*.22)*spacing/scale,size,gather);
+        }else if(!points){
+          // Even without scan data, reveal the device in place, never a full-screen scatter.
+          light*=smooth(between(t,d.birth*.73,.67+d.lag));
+        }
+        if(light<=.006)continue;
+        context.globalAlpha=light;
+        if(clock)context.fillStyle='#ff671c';
+        context.fillRect(x,y,size*inkX,size*inkY);
+        if(clock)context.fillStyle='#fff';
+      }
+    }
+    project(street?.outline,0);
+    if(street && t<.86){
+      if(street.arrival>=0)project(street.detail,1);
+      project(street.edges,2);
+    }
+    context.globalAlpha=1;
+  }
+
+  function scanDoor(context,t){
+    context.fillStyle='#fff';
+    const fade=smooth(between(t,.395,.5));
     let index=0;
     const {mobile,sx:ax,sy:ay,doorScale,doorX,doorY}=layout;
     const [centerX,centerY,unit]=mobile?layout.hero:[967,570,11.6];
     // Register every point directly to the same camera as the hero.
     const k=unit/11.6;
     for(const d of samples){
-      const age=t-d.birth;
-      if(!outward && age<0)continue;
-      const flight=outward?1:between(age,0,d.flight);
-      const flash=Math.max(0,1-Math.abs(age-d.flight)*44);
-      const a=d.phase+t*(outward?12+6*d.depth:4.2);
-      const r=1-(1-flight)**3;
+      const a=d.phase+t*(12+6*d.depth);
       const x=centerX+(d.x-967)*inkX*k,y=centerY+(d.y-570)*inkY*k;
-      const sx=960+(d.sx-960)*r+d.drift*Math.cos(a);
-      const sy=540+(d.sy-540)*r+d.drift*Math.sin(a);
-      const u=outward?1-smooth(between(t,.465+d.lag,.65+d.lag)):smooth(between(t,.50+d.lag,mobile?.818+d.lag*.36:.92+d.lag*.36));
+      const sx=d.sx+d.drift*Math.cos(a);
+      const sy=d.sy+d.drift*Math.sin(a);
+      const u=1-smooth(between(t,.465+d.lag,.65+d.lag));
       const twist=u*(1-u)*d.drift*5;
       let px=mix(sx,x,u)+twist*Math.cos(a),py=mix(sy,y,u)+twist*Math.sin(a);
       let opacity=fade;
-      if(outward){
-        const point=contours[index++],gather=smooth(between(t,.685+d.lag,.94+d.lag*.51));
-        if(point){
-          const dx=mobile?(doorX+point[0]*doorScale)/ax:1440+(point[0]-1440)/inkY;
-          const dy=mobile?(doorY+point[1]*doorScale)/ay:540+(point[1]-540)/inkX;
-          const curl=gather*(1-gather)*d.drift*6;
-          px=mix(px,dx,gather)+Math.cos(a*1.6)*curl;
-          py=mix(py,dy,gather)+Math.sin(a*1.3)*curl;
-        }else opacity*=1-gather;
-        if(mobile)opacity*=1-.53*gather;
-      }else opacity=Math.min(1,flight*4);
-      context.globalAlpha=Math.min(1,opacity*(d.alpha*(.87+.09*Math.sin(2*a)*(1-u))+(outward?0:flash*.42)));
-      const size=d.size*(mobile?Math.max(1,k):1)*(outward?1:1+.45*flash);
+      const point=contours[index++],gather=smooth(between(t,.685+d.lag,.94+d.lag*.51));
+      if(point){
+        const dx=mobile?(doorX+point[0]*doorScale)/ax:1440+(point[0]-1440)/inkY;
+        const dy=mobile?(doorY+point[1]*doorScale)/ay:540+(point[1]-540)/inkX;
+        const curl=gather*(1-gather)*d.drift*6;
+        px=mix(px,dx,gather)+Math.cos(a*1.6)*curl;
+        py=mix(py,dy,gather)+Math.sin(a*1.3)*curl;
+      }else opacity*=1-gather;
+      if(mobile)opacity*=1-.53*gather;
+      context.globalAlpha=Math.min(1,opacity*(d.alpha*(.87+.09*Math.sin(2*a)*(1-u))));
+      const size=d.size*(mobile?Math.max(1,k):1);
       context.fillRect(px,py,size*inkX,size*inkY);
     }
     context.globalAlpha=1;
@@ -529,7 +598,7 @@
     if(t<.395 || reduced.matches)return;
 
     scattering=true;
-    scan(ctx,t,true);
+    scanDoor(ctx,t);
   }
   function transition(a,b,t){
     const p=smooth(t);
@@ -570,12 +639,12 @@
     }
     if(a.id==='city'){
       paint(a.querySelector('.projection'),'opacity',1-smooth(between(t,.045,.21)));
-      if(!studio.has('clip'))paint(b.querySelector('[data-poster]'),'opacity',smooth(between(t,.27,.39)));
+      if(!hasExterior())paint(b.querySelector('[data-poster]'),'opacity',smooth(between(t,.27,.39)));
       paint(b,'clip-path',cityExit(t));return;
     }
     if(['usb-c','camera','depth','infrared'].includes(a.id)){
       const first=a.id==='usb-c',last=a.id==='infrared';
-      const progress=first?between(t,.57,.97):last?between(t,0,.25):between(t,0,.95);
+      const progress=first?between(t,.54,1):last?between(t,0,.25):t;
       const q=smooth(progress);
       // Stack the original and the incoming card edge to edge, including the photograph.
       for(const scene of [a,b]){
@@ -587,9 +656,12 @@
           if(n.style.left==='52px'){
             if(!incoming)paint(n,'opacity',1-smooth(between(progress,0,.45)));
             else paint(n,'opacity',smooth(between(progress,.45,.85)));
-          }else if(layout.mobile&&!first&&!last){
+          }else if(last){
+            // Carry the entire IR card off the right edge, including its captions.
+            translate(n,(layout.mobile?1920:800)*q,0);
+          }else if(layout.mobile&&!first){
             translate(n,1920*((incoming?1:0)-q),0);
-          }else translate(n,0,1080*(layout.mobile&&last?q:(incoming?1:0)-q));
+          }else translate(n,0,1080*((incoming?1:0)-q));
         }
       }
       if(first)for(const n of a.children)paint(n,'opacity',1-smooth(between(t,0,.14)));
@@ -689,6 +761,7 @@
     visible = new Set();
   }
   function commitVisible() {
+    studio.start?.();
     for (const node of lastVisible) {
       if (!visible.has(node)) { node.inert=true;node.classList.remove('is-visible','entered'); }
     }
@@ -731,8 +804,8 @@
   const anchor=id=>at(id)+.035;
   const ir=sceneMap.get('infrared');
   const filmStart=at('dialogue-1'),filmEnd=at('dialogue-8')+sceneMap.get('dialogue-8').hold;
-  const optics=['camera','depth','infrared'],portraits=['spatial-audio','voice-control','bone-conduction','open-ear'];
-  let ride=null,burst=-Infinity,wheelDirection=0,lastNative=0,headerHidden=false,returning=false;
+  const portraits=['spatial-audio','voice-control','bone-conduction','open-ear'];
+  let ride=null,wheelStep=null,lastNative=0,headerHidden=false,returning=false;
   function glide(to,ms,mask=false,from=scrollY/height){
     if(reduced.matches){
       ride=null;scrollTo(0,to*height);snap=true;schedule();return;
@@ -759,61 +832,58 @@
     }
     else schedule();
   }
-  function turnPortrait(card,dir,y){
-    const edge=card.start+card.hold;
-    const from=clamp(y,edge,edge+card.travel);
-    const to=dir>0?edge+card.travel:edge;
-    const fraction=Math.abs(to-from)/card.travel;
-    glide(to,Math.max(260,1170*fraction),true,from);
-    if(ride){
-      ride.card=card;
-      ride.rest=dir>0?anchor(portraits[portraits.indexOf(card.id)+1]):anchor(card.id);
+  // The scene itself eases its mask or translation. Drive just that part
+  // of the timeline, then land within the still range of the requested card.
+  function cardSpan(id,ms,begin=0,end=1){
+    const step=sceneMap.get(id),edge=step.start+step.hold;
+    const next=steps[steps.indexOf(step)+1];
+    const left=edge+step.travel*begin,right=edge+step.travel*end;
+    return {left,right,edge,ms,low:begin?left:step.start,high:end<1?right:next.start+next.hold,
+      back:anchor(id),forward:end<1?right:anchor(next.id)};
+  }
+  const spans=[
+    cardSpan('usb-c',800,.54),cardSpan('camera',760),cardSpan('depth',760),
+    cardSpan('infrared',760,0,.25),cardSpan('sound-map',810,.62),
+    ...portraits.slice(0,-1).map(id=>cardSpan(id,820))
+  ];
+  const reverseSpans=spans.slice().reverse();
+  function turn(span,dir,y){
+    const {left,right,ms}=span;
+    // On entry from a free-scrolling section the camera can lag scrollY.
+    // Continue from the visible frame instead of cutting to the edge.
+    const from=y<span.low || y>span.high ? displayed : clamp(y,span.edge,right);
+    // When leaving the first card backwards, finish on the complete
+    // headset or USB-C shot, never on a partly opened aperture.
+    const to=dir>0?right:span.edge;
+    const rest=dir>0?span.forward:span.back;
+    if(reduced.matches || Math.abs(to-from)<.001){
+      ride=null;scrollTo(0,rest*height);snap=true;schedule();return;
     }
+    glide(to,clamp(ms*Math.abs(to-from)/(right-left),145,1250),true,from);
+    ride.span=span;
+    ride.rest=rest;
   }
   function stepInput(dir,distance,repeat){
-    const y=scrollY/height;
+    const y=scrollY/height,eps=1.5/height;
     if(ride){
       if(!repeat && dir!==Math.sign(ride.to-ride.from)){
-        if(ride.card)turnPortrait(ride.card,dir,y);
+        if(ride.span)turn(ride.span,dir,y);
         else glide(ride.from,550);
       }
       return true;
     }
     const lastPortrait=at('open-ear')+sceneMap.get('open-ear').hold;
-    if(dir<0 && y>lastPortrait+.002 && y<=at('fits') && y-distance<=lastPortrait){
-      if(!repeat)glide(anchor('open-ear'),540,false,displayed);
+    if(dir<0 && y>lastPortrait+eps && y<=at('fits') && y-distance<=lastPortrait){
+      glide(anchor('open-ear'),540,false,displayed);
       return true;
     }
-    for(const run of [optics,portraits]){
-      const first=at(run[0]),last=at(run.at(-1)),end=last+sceneMap.get(run.at(-1)).hold;
-      if(y<first-.002){
-        // Stay on the same scroll curve throughout the turn. Catch only
-        // input that would run past Camera, without rewinding native scroll.
-        if(run===optics&&dir>0&&y+distance>=first){
-          scrollTo(0,anchor(run[0])*height);schedule();return true;
-        }
-        // Land on the first portrait without letting momentum skip across it.
-        if(run===portraits&&dir>0&&y+distance>=first && y>=at('sound-map')){
-          scrollTo(0,anchor(run[0])*height);schedule();return true;
-        }
-        continue;
-      }
-      if(y>end+.002)continue;
-      const target=(dir>0?run:run.slice().reverse()).find(id=>dir>0?at(id)>y+.002:at(id)+sceneMap.get(id).hold<y-.002);
-      if(!target){
-        if(dir>0||run===portraits)return false;
-        if(!repeat)glide(anchor('usb-c'),2100);
-        return true;
-      }
-      if(!repeat){
-        if(run===optics)glide(anchor(target),940);
-        else{
-          // The aperture supplies its own easing. Spend the gesture on the
-          // visible mask instead of traversing the static part of each card.
-          const card=sceneMap.get(dir>0?run[run.indexOf(target)-1]:target);
-          turnPortrait(card,dir,y);
-        }
-      }
+    for(const span of dir>0?spans:reverseSpans){
+      const {left,right,low,high}=span;
+      // Also catch a large input that crosses a boundary from outside.
+      const enters=dir>0 ? y<right-eps && (y>=low-eps || y+distance>=low)
+                         : y>left+eps && (y<=high+eps || y-distance<=high);
+      if(!enters)continue;
+      turn(span,dir,y);
       return true;
     }
     return false;
@@ -834,9 +904,23 @@
     if(!e.deltaY)return;
     const dir=Math.sign(e.deltaY),now=performance.now();
     const distance=Math.abs(e.deltaY)*(e.deltaMode===1?32:e.deltaMode===2?height:1)/height;
-    const tail=dir===wheelDirection && now-burst<160;
-    if(tail || stepInput(dir,distance,false)){
-      burst=now;wheelDirection=dir;e.preventDefault();
+    const delta=distance*height;
+    if(wheelStep && wheelStep.dir===dir && now-wheelStep.last<155){
+      const age=now-wheelStep.start;
+      const renewed=delta>Math.max(5,wheelStep.delta*1.65) && delta>Math.min(18,wheelStep.peak*.40);
+      const sustained=age>=900 && delta>=wheelStep.peak*.55;
+      // Consume a decaying trackpad tail without extending the deadline.
+      // A new impulse or sustained input can make progress without a pause.
+      if(ride || (!renewed && !sustained && age<1800)){
+        wheelStep.last=now;wheelStep.delta=delta;
+        wheelStep.peak=Math.max(wheelStep.peak,delta);
+        e.preventDefault();return;
+      }
+    }
+    wheelStep=null;
+    if(stepInput(dir,distance,false)){
+      wheelStep={dir,start:now,last:now,peak:delta,delta};
+      e.preventDefault();
     }
   },{passive:false});
   document.addEventListener('keydown',e=>{
@@ -868,6 +952,8 @@
     const sideways=Math.abs(dx)>Math.abs(dy);
     const distance=sideways?dx:dy;
     if(sideways){
+      // A horizontal drag on either 3D band belongs to its rotation control.
+      if(swipe.start>=at('fits') && swipe.start<at('dock'))return;
       for(const [lo,hi] of [[filmEnd,at('sound-map')],[at('open-ear'),at('fits')]]){
         if(swipe.start>=lo-.002&&swipe.start<=hi+.04){
           e.preventDefault();
@@ -880,6 +966,10 @@
     // fling momentum must not jump past a result or finish the aperture.
     if(!sideways&&swipe.start>=at('entrance')-.002&&swipe.start<at('spatial-audio')){
       e.preventDefault();
+      if(swipe.start>=at('sound-map') && dy>0 && stepInput(1,dy/height,false)){
+        swipe.handled=true;
+        return;
+      }
       scrollTo(0,Math.min(anchor('spatial-audio'),swipe.start+dy/height)*height);
       return;
     }
@@ -914,10 +1004,14 @@
       swipe.handled=true;e.preventDefault();
     }
   },{passive:false});
-  window.addEventListener('pointerdown',e=>{if(ride && e.pointerType!=='touch')ride=null;});
+  // A click is not a scroll cancellation. A scrollbar drag is detected in rideFrame.
+  window.addEventListener('pointerdown',()=>{wheelStep=null;});
+  const siteHeader=document.querySelector('[data-name="SENSE / Site header"]');
+  const headerLabels=siteHeader.querySelectorAll(':scope > .copy');
+  const inspectClip=document.querySelector('.inspect-clip');
   function update(now) {
     request=0;
-    if(document.hidden){cityVideos('');return;}
+    if(document.hidden)return;
     if(!fontsReady)return;
     if (intro) { playIntro(now); commitVisible(); return; }
     rideFrame(now);
@@ -942,7 +1036,7 @@
     snap=false;
     if(displayed!==target)schedule();
     const position=displayed;
-    const header=document.querySelector('.floating-header');
+    const header=siteHeader;
     if(header)prepareCopy(header);
     if(header){
       header.style.translate=headerHidden?'0 var(--hide-y,-160%)':'0 0';
@@ -960,12 +1054,16 @@
     if(loop && !reduced.matches && !focusTarget && position===previousPosition && !animatingCopy){
       updateModels(a,b,t,now);return;
     }
+    if(a.id==='hero' && t>0)studio.prepare('clip');
+    else if(position!==previousPosition)prepareModels(a.id);
     const previous=steps[i-1];
     if(previous)prepareImages(previous.node);
-    if(b)prepareImages(b.node);
-    if(!prepareImages(a.node) || (b && t>0 && !prepareImages(b.node))) return;
+    if(b && (b.id==='sound-map'||portraits.includes(b.id)) && steps[i+2])prepareImages(steps[i+2].node);
+    if(b && (a.id!=='hero'||t>0))prepareImages(b.node);
+    // Never suspend an input animation while a photo is decoding.
+    prepareImages(a.node);
     resetVisible();
-    const active=t>.55?b:a;
+    const active=(reduced.matches?t>=.5:t>.55)?b:a;
     const same=a.node===b?.node;
     currentBase=a.node;
     if(position!==previousPosition)reversing=position<previousPosition;
@@ -986,9 +1084,8 @@
       paint(plate,'opacity',1-smooth(between(t,.07,.87)));
     }
     if(visible.has(dialogue))conversation(scriptLength*between(position,filmStart,filmEnd));
-    cityVideos(a.id==='city'&&t<.42||a.id==='hero'&&t>.45?'grid':a.id==='hero'&&t>.015?'solo':'');
-    for(const n of header.querySelectorAll(':scope > .copy'))paint(n,'opacity',a.id==='hero'?1-smooth(between(t,0,.17)):0);
-    document.querySelector('.inspect-clip').hidden=!(a.id==='hero' && t===0 && studio.has('clip'));
+    for(const n of headerLabels)paint(n,'opacity',a.id==='hero'?1-smooth(between(t,0,.17)):0);
+    inspectClip.hidden=!(a.id==='hero' && t===0 && hasExterior());
     if(reduced.matches){
       loop='';
       if(active.id in rotationLabels)rotation(active.node,0);
@@ -1014,31 +1111,47 @@
   const cloudCtx=cloud.getContext('2d');
   const introCounter=layer(loader,'634:12835');
   let heroDirty=true, introReady=false;
-  const introAssets=[...hero.querySelectorAll('img'),...loader.querySelectorAll('img')];
+  const introAssets=[...hero.querySelectorAll('img')];
+  if(!samples.length){
+    const fallback=silhouette.querySelector('img');
+    fallback.src=fallback.dataset.src;
+    introAssets.push(fallback);
+  }
   Promise.allSettled(introAssets.map(img=>img.decode())).then(()=>{introReady=true;schedule();});
+  const captions=[layer(loader,'655:13108'),...loader.querySelectorAll(':scope > .copy')];
+  let settledIntro=false,streetPrimed=false;
   function playIntro(now){
-    resetVisible();show(hero,1,false);show(loader,5,false);prepareCopy(hero);prepareCopy(loader);
-    if(heroDirty){
-      shots.paint('hero',null,0);
-      studio.canvas.style.zIndex='2';heroDirty=false;
-    }
-    // Keep initial shader setup outside the 8 s countdown.
     if(!introStart)introStart=now;
     const ms=Math.min(Math.max(0,now-introStart-200),introReady?11000:7920);
+    // Keep the masks and captions still behind the opaque countdown.
+    const refresh=heroDirty || !settledIntro || ms>=8000;
+    if(refresh){
+      resetVisible();show(hero,1,false);show(loader,5,false);prepareCopy(hero);prepareCopy(loader);
+      if(heroDirty){
+        shots.paint('hero',null,0);
+        studio.canvas.style.zIndex='2';heroDirty=false;
+      }
+      settledIntro=ms>=380;
+    }
+    if(ms>=4000 && !streetPrimed){
+      streetPrimed=true;
+      street.querySelector('img').loading='eager';
+    }
     const q=(start,end)=>smooth(between(ms,start,end));
     const value=String(Math.min(100,Math.floor(ms/80))).padStart(3,'0');
     const ink=introCounter.querySelector('.copy-line');
     if(ink.textContent!==value)ink.textContent=value;
-    cloudCtx.clearRect(0,0,1920,1080);
-    if(ms<8840)scan(cloudCtx,Math.min(ms/8000,1),false);
+    if(ms<8840){
+      cloudCtx.clearRect(0,0,1920,1080);
+      scanStreet(cloudCtx,Math.min(ms/8000,1));
+    }
+    if(!refresh){schedule();return;}
     const lock=samples.length?0:q(7660,7910),reveal=q(8000,8840);
     cloud.style.opacity=String(1-lock);
     silhouette.style.opacity=String(lock);
     paint(loader,'opacity',1-reveal);
-    const captions=q(0,380)*(1-q(8000,8480));
-    for(const caption of [layer(loader,'655:13108'),...loader.querySelectorAll(':scope > .copy')]){
-      paint(caption,'opacity',captions);
-    }
+    const captionAlpha=q(0,380)*(1-q(8000,8480));
+    for(const caption of captions)paint(caption,'opacity',captionAlpha);
     const nav=layer(hero,'634:12709');
     const full=layout.mobile?(layout.phone?122:130):layout.compact?155:1024;
     const width=full*q(8640,9670),height=(layout.mobile?44:60)*q(8640,9090);
@@ -1066,7 +1179,8 @@
     schedule();
   }
   function finishIntro(){
-    intro=false;window.SenseNavigation.dock();document.documentElement.style.overflow='';schedule();
+    intro=false;streetPoints=null;cloud.width=cloud.height=0;
+    window.SenseNavigation.dock();document.documentElement.style.overflow='';schedule();
   }
   function go(id,focus=false,edge=''){
     const mark=[.35,2.55,6.1,13.07,15.65,18.75,25.22,26.95][Number(id.match(/^dialogue-(\d)$/)?.[1])-1];
@@ -1075,7 +1189,7 @@
     const step=sceneMap.get(id);
     if(!step)return false;
     if(intro)finishIntro();
-    ride=null;burst=-Infinity;
+    ride=null;wheelStep=null;
     snap=true;
     if(id==='demo')window.dispatchEvent(new Event('sense-demo'));
     const top=(mark?mix(filmStart,filmEnd,mark/scriptLength):step.start+Math.min(.035,step.hold/2))*height;
@@ -1101,10 +1215,12 @@
       go(id,true);
     };
     const scene=sceneMap.get(id).node;
-    prepareImages(scene);
+    prepareModels(id);
+    const pending=prepareImages(scene);
     if(reduced.matches || intro || !document.startViewTransition)commit();
     else{
-      await decoded.get(scene).pending;
+      // A late image must not keep the navigation input lock alive.
+      await Promise.race([pending,new Promise(resolve=>setTimeout(resolve,240))]);
       const transition=document.startViewTransition(()=>{
         commit();
         // Rendering pauses for the snapshot, so commit the new pose now.
@@ -1144,8 +1260,7 @@
   });
   window.addEventListener('sense-model',()=>{heroDirty=true;previousPosition=-1;schedule();});
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden)cityVideos('');
-    else{previousPosition=-1;schedule();}
+    if(!document.hidden){previousPosition=-1;schedule();}
   });
   reduced.addEventListener('change',()=>{ride=null;previousPosition=-1;if(reduced.matches&&intro)finishIntro();schedule();});
   const focusable=node=>[...node.querySelectorAll('a[href],button:not([disabled]),input:not([disabled])')].filter(n=>!n.closest('[inert],[hidden]')&&n.getClientRects().length);
@@ -1179,17 +1294,17 @@
   });
   document.addEventListener('keydown',e=>{if(intro && ['Escape','Tab','PageDown',' ','ArrowDown'].includes(e.key))finishIntro();});
   size();stage.classList.add('ready');
-  // Decode the jump destinations during the loader and on keyboard or pointer intent.
+  // Reserve the initial connection for the intro and the exterior of the clip.
   for(const id of ['hero','city','main-button','sound-map','kits','faq','demo']){
     const node=byId(id);
-    const prime=()=>prepareImages(node);
-    if(id==='hero' || id==='city' || id==='main-button')prime();
+    const prime=()=>{prepareModels(id);prepareImages(node);};
+    if(id==='hero')prime();
     document.querySelectorAll('a[href="#'+id+'"]').forEach(link=>{
       link.addEventListener('pointerenter',prime,{once:true});
       link.addEventListener('focus',prime,{once:true});
     });
   }
   if(reduced.matches || location.hash || scrollY>2){finishIntro();if(location.hash)go(location.hash.slice(1));}
-  else document.documentElement.style.overflow='hidden';
+  else {document.documentElement.style.overflow='hidden';loadWalk();}
   schedule();
 })();
