@@ -81,6 +81,7 @@
     scale=Math.min(sx,sy);
     const fill=Math.max(sx,sy);
     inkX=scale/sx;inkY=scale/sy;heroDirty=true;
+    stillCloud=null;
     drawCityTiles();
     const dimensions={'--stage-x':sx,'--stage-y':sy,'--ink-x':scale/sx,'--ink-y':scale/sy,
       '--fill-x':fill/sx,'--fill-y':fill/sy,'--fit-to-fill':scale/fill};
@@ -433,8 +434,9 @@
   tileFilm.addEventListener('error',drawCityTiles);
   walkFilm.addEventListener('playing',()=>walkFilm.classList.add('playing'));
   walkFilm.addEventListener('error',()=>walkFilm.classList.remove('playing'));
-  // Buffer the walk during the intro so the first sliver of the lens can move.
-  if(!reduced.matches && (!location.hash || location.hash==='#hero')){
+  // Let the first paint, fonts and scanner take priority over the street film.
+  function bufferWalk(){
+    if(reduced.matches || walkFilm.hasAttribute('src'))return;
     walkFilm.preload='auto';
     walkFilm.src=walkFilm.dataset.loop;
   }
@@ -1177,7 +1179,7 @@
   }
   Promise.allSettled(introAssets.map(img=>img.decode())).then(()=>{introReady=true;schedule();});
   const captions=[layer(loader,'655:13108'),...loader.querySelectorAll(':scope > .copy')];
-  let settledIntro=false,streetPrimed=false;
+  let settledIntro=false,streetPrimed=false,stillCloud=null;
   function playIntro(now){
     if(!introStart)introStart=now;
     const ms=Math.min(Math.max(0,now-introStart-200),introReady?11000:7920);
@@ -1189,6 +1191,7 @@
         shots.paint('hero',null,0);
         studio.canvas.style.zIndex='2';heroDirty=false;
       }
+      if(!settledIntro && ms>=380)bufferWalk();
       settledIntro=ms>=380;
     }
     if(ms>=4000 && !streetPrimed){
@@ -1200,8 +1203,16 @@
     const ink=introCounter.querySelector('.copy-line');
     if(ink.textContent!==value)ink.textContent=value;
     if(ms<8840){
-      cloudCtx.clearRect(0,0,1920,1080);
-      scanStreet(cloudCtx,Math.min(ms/8000,1));
+      // Reuse the two stationary poses. Late detail and resize invalidate the city.
+      const t=Math.min(ms/8000,1);
+      const arrival=streetPoints?.arrival;
+      const cityStill=arrival>=0 && t>=Math.max(.052,arrival)+.354 && t<=.50;
+      const pose=t>=.97?'clip':cityStill?'city':null;
+      if(!pose || stillCloud!==pose){
+        cloudCtx.clearRect(0,0,1920,1080);
+        scanStreet(cloudCtx,t);
+        stillCloud=pose;
+      }
     }
     if(!refresh){schedule();return;}
     const lock=samples.length?0:q(7660,7910),reveal=q(8000,8840);
@@ -1237,6 +1248,7 @@
     schedule();
   }
   function finishIntro(){
+    if(!location.hash || location.hash==='#hero')bufferWalk();
     intro=false;streetPoints=null;cloud.width=cloud.height=0;
     window.SenseNavigation.dock();document.documentElement.style.overflow='';schedule();
   }
@@ -1284,6 +1296,7 @@
         // Rendering pauses for the snapshot, so commit the new pose now.
         cancelAnimationFrame(request);
         update(performance.now());
+        return studio.presented?.();
       });
       await transition.finished.catch(()=>{});
     }

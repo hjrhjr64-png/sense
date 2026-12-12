@@ -1,22 +1,139 @@
 /* One Z-up studio and one camera render the original Blender meshes in every shot. */
-(async () => {
+((render) => {
   'use strict';
-  const canvas = document.createElement('canvas');
-  canvas.className = 'live-product';
-  canvas.setAttribute('aria-hidden', 'true');
+  const background=typeof document==='undefined';
+  const wanted=new Set(['shell']);
+  const studio={begin:()=>false,has:()=>false,prepare:group=>wanted.add(group)};
+  const resetLayer=style=>{
+    style.clipPath='';style.maskImage='';style.opacity='';style.zIndex='4';
+  };
+  function posters(has,redraw=true){
+    const classes=document.documentElement.classList;
+    classes.toggle('has-shell',has('shell'));
+    classes.toggle('has-clip',has('clip'));
+    // A dock or kit without its clip must keep the complete still.
+    classes.toggle('has-accessories',has('rear')&&(has('shell')||has('clip')));
+    if(redraw)window.dispatchEvent(new Event('sense-model'));
+  }
+  function launch(canvas){
+    return render(canvas,studio,wanted,background,resetLayer,posters);
+  }
+  if(background){
+    // The exported model scripts publish their data on window.
+    self.window=self;
+    self.onmessage=({data})=>{
+      if(data.group)studio.prepare(data.group);
+      else if(studio.begin(data.width,data.height,data.ratio)){
+        for(const shot of data.shots)studio.draw(shot);
+        studio.end();
+      }else self.postMessage({calls:0,triangles:0});
+    };
+    launch(new OffscreenCanvas(300,150)).catch(()=>self.postMessage({fallback:true}));
+    return;
+  }
+
+  const source=document.currentScript.src;
+  let canvas=document.createElement('canvas');
+  canvas.className='live-product';
+  canvas.setAttribute('aria-hidden','true');
   document.querySelector('.stage').append(canvas);
-  // The intro and static posters work independently of the 3D engine.
-  // Keep the same studio reference for shots.js, including early deep links.
+  // Preserve the studio reference used by shots.js and early deep links.
+  window.SenseStudio=Object.assign(studio,{canvas,start(){
+    studio.start=null;
+    requestAnimationFrame(()=>requestAnimationFrame(start));
+  }});
+  function start(){
+    if(location.protocol==='file:' || !window.Worker || !window.OffscreenCanvas || !window.ImageBitmapRenderingContext){
+      launch(canvas);return;
+    }
+    let worker,output,groups=[],shots,busy=false,pending,first=true,settle;
+    const has=name=>groups.includes(name);
+    function fallback(){
+      if(worker){
+        worker.onmessage=worker.onerror=null;
+        worker.terminate();
+      }
+      settle?.();
+      if(output){
+        // A canvas cannot switch context types after getContext succeeds.
+        const replacement=canvas.cloneNode(false);
+        canvas.replaceWith(replacement);
+        studio.canvas=canvas=replacement;
+        canvas.hidden=false;
+      }
+      studio.begin=studio.has=()=>false;
+      studio.presented=null;
+      studio.prepare=group=>wanted.add(group);
+      posters(studio.has);
+      launch(canvas);
+    }
+    try{
+      worker=new Worker(source);
+      output=canvas.getContext('bitmaprenderer');
+      if(!output){fallback();return;}
+    }catch{fallback();return;}
+    worker.onerror=event=>{event.preventDefault();fallback();};
+    function send(frame){
+      // Never build up a queue of obsolete poses on a slow GPU.
+      if(busy){pending=frame;return;}
+      busy=true;
+      worker.postMessage(frame);
+    }
+    worker.onmessage=({data})=>{
+      if(data.fallback){fallback();return;}
+      if(data.groups){
+        groups=data.groups;
+        canvas.hidden=data.hidden;
+        if(data.engine)canvas.dataset.engine=data.engine;
+        if(first&&!data.hidden)window.dispatchEvent(new Event('sense-model'));
+        else posters(has);
+        return;
+      }
+      if(data.image)output.transferFromImageBitmap(data.image);
+      busy=false;
+      if(canvas.style.visibility==='visible'){
+        canvas.dataset.drawCalls=data.calls;
+        canvas.dataset.triangles=data.triangles;
+      }
+      if(first&&data.calls){first=false;posters(has,false);}
+      if(pending){const frame=pending;pending=null;send(frame);}
+      else {settle?.();settle=null;}
+    };
+    Object.assign(studio,{has,
+      prepare(group){
+        if(wanted.has(group))return;
+        wanted.add(group);worker.postMessage({group});
+      },
+      begin(){
+        if(!has('shell')&&!has('clip'))return false;
+        resetLayer(canvas.style);
+        shots=[];return true;
+      },
+      draw(shot){shots.push(shot);},
+      end(){
+        canvas.style.visibility=shots.length?'visible':'hidden';
+        send({shots,width:innerWidth,height:innerHeight,ratio:devicePixelRatio});
+      },
+      presented(){
+        if(busy&&canvas.style.visibility==='visible')return new Promise(resolve=>{
+          settle=resolve;
+          setTimeout(resolve,200);
+        });
+      }
+    });
+    for(const group of wanted)worker.postMessage({group});
+  }
+})(async function render(canvas,studio,wanted,background,resetLayer,posters){
+  'use strict';
   const paths = {
     shell:'assets/models/shell.js', clip:'assets/models/clip.js',
     accessories:'assets/models/accessories.js'
   };
-  const wanted = new Set(['shell']);
-  const studio = window.SenseStudio = {
-    canvas, begin:()=>false, has:()=>false,
-    prepare(group){ wanted.add(group); }
-  };
   function load(src){
+    if(background){
+      if(src==='vendor/three.js')return importScripts(src+'?v=finish5');
+      return import('./'+src+'?v=finish5');
+    }
     return new Promise((resolve,reject)=>{
       const script=document.createElement('script');
       script.src=src+'?v=finish5';
@@ -26,21 +143,17 @@
       document.head.append(script);
     });
   }
-  // Let the first visible frame reach the screen before allocating a GPU context.
-  await new Promise(resolve=>{
-    studio.start=()=>{
-      studio.start=null;
-      requestAnimationFrame(()=>requestAnimationFrame(resolve));
-    };
-  });
+  function unsupported(){
+    if(background)self.postMessage({fallback:true});
+    else canvas.hidden=true;
+  }
   const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
-  if(!context || !window.DecompressionStream){canvas.hidden=true;return;}
+  if(!context || !window.DecompressionStream || (background&&!self.createImageBitmap))return unsupported();
   try {
-    await Promise.all(['vendor/three.js','assets/models/occlusion.js','assets/models/display.js'].map(load));
+    await Promise.all(['assets/models/occlusion.js','assets/models/display.js','vendor/three.js'].map(load));
   } catch(error) {
-    canvas.hidden=true;
     console.warn('SENSE static previews',error);
-    return;
+    return unsupported();
   }
   const T = window.SenseEngine;
   const scene = new T.Scene();
@@ -99,18 +212,13 @@
     const fill=new T.DirectionalLight(0xfffcfa,.24);
     fill.position.set(-105,-250,185);scene.add(fill);
   } catch {
-    canvas.hidden = true;
-    return;
+    return unsupported();
   }
-  const changed = () => window.dispatchEvent(new Event('sense-model'));
+  let shellReady=false;
+  const available=name=>!canvas.hidden && (name==='shell'?shellReady:products.has(name));
   function syncPosters(){
-    const available=name=>!canvas.hidden&&products.has(name);
-    const classes=document.documentElement.classList;
-    classes.toggle('has-shell',available('shell'));
-    classes.toggle('has-clip',available('clip'));
-    // A dock or kit without its clip must keep the complete still.
-    classes.toggle('has-accessories',available('rear')&&(available('shell')||available('clip')));
-    changed();
+    if(background)self.postMessage({groups:[...products.keys()].filter(available),hidden:!!canvas.hidden,engine:self.__THREE__ && `three.js r${self.__THREE__}`});
+    else posters(available);
   }
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();canvas.hidden=true;syncPosters();
@@ -122,10 +230,23 @@
   const contactMaps=new Map();
   function contactField(name){
     if(contactMaps.has(name))return contactMaps.get(name);
-    const data=window.SenseOcclusion[name],image=new Image(),texture=new T.Texture(image);
+    const data=window.SenseOcclusion[name],texture=new T.Texture();
     texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;
-    image.onload=()=>{texture.needsUpdate=true;changed();};image.src=data.uri;
-    const field={texture,center:new T.Vector3(...data.center),span:data.span};
+    function apply(image){
+      texture.image=image;texture.needsUpdate=true;
+      if(name!=='shell')syncPosters();
+    }
+    // ImageBitmap ignores UNPACK_FLIP_Y_WEBGL, so flip at decode instead.
+    const ready=background
+      ? fetch(data.uri).then(r=>r.blob()).then(blob=>createImageBitmap(blob,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}))
+        .then(apply).catch(unsupported)
+      : new Promise(resolve=>{
+          const image=new Image();
+          image.onload=()=>{apply(image);resolve();};
+          image.onerror=()=>resolve();
+          image.src=data.uri;
+        });
+    const field={texture,ready,center:new T.Vector3(...data.center),span:data.span};
     contactMaps.set(name,field);return field;
   }
   // Sample the colour transform saved in the authoring scene, including its AgX look.
@@ -390,8 +511,16 @@
       mesh.setIndex(new T.BufferAttribute(new Index(buffer,part.indices,part.triangles*3),1));
       actor.add(new T.Mesh(mesh,mat));
     }
-    if(groupName==='shell')renderer.compileAsync?.(products.get('shell'),camera,scene).catch(error=>console.warn('SENSE shader warm-up',error));
-    if(groupName==='shell')actors.get('shell/jaw')?.position.fromArray(data.jaw);
+    if(groupName==='shell'){
+      actors.get('shell/jaw')?.position.fromArray(data.jaw);
+      // The first draw needs both the contact atlas and the shaders. Uploading
+      // the atlas on the next frame forces WebGL to wait for the full first draw.
+      await Promise.all([
+        contactField('shell').ready,
+        renderer.compileAsync?.(products.get('shell'),camera,scene).catch(error=>console.warn('SENSE shader warm-up',error))
+      ]);
+      shellReady=true;
+    }
     if(groupName==='clip'){
       tracks=Object.entries(data.tracks).map(([name,samples])=>{
         const actor=actors.get('clip/'+name);
@@ -445,12 +574,11 @@
       }
     }
   }
-  function begin(){
-    if(!renderer||canvas.hidden||(!products.has('shell')&&!products.has('clip')))return false;
-    const w=innerWidth,h=innerHeight;
+  function begin(w=innerWidth,h=innerHeight,ratio=window.devicePixelRatio){
+    if(!renderer||(!available('shell')&&!available('clip')))return false;
     if(w!==physicalWidth || h!==physicalHeight){
       physicalWidth=w;physicalHeight=h;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.6,2304/w));
+      renderer.setPixelRatio(Math.min(ratio || 1,1.6,2304/w));
       renderer.setSize(w,h,false);
     }
     if(primeClip){
@@ -461,14 +589,14 @@
     }
     renderer.setScissorTest(false);
     renderer.clear(); renderer.info.reset(); calls=triangles=0;
-    canvas.style.clipPath='';canvas.style.maskImage='';canvas.style.opacity='';canvas.style.zIndex='4';
+    if(!background)resetLayer(canvas.style);
     return true;
   }
   // The slot center follows the layout grid. Millimetres project isotropically,
   // even when the desktop window has a different aspect ratio than the Figma frame.
   function draw({parts,cx,cy,unit,az=0,el=0,focus=[0,0,0],frame=0,jaw=0,scissor,roll=0}){
     if(!renderer||canvas.hidden)return false;
-    const sealed=(frame<12||frame>=156)&&products.has('shell');
+    const sealed=(frame<12||frame>=156)&&shellReady;
     if(!products.has(parts[0][0]) && !(sealed&&parts[0][0]==='clip'))return false;
     for(const product of products.values())product.visible=false;
     for(const [name,position,rotation] of parts){
@@ -494,6 +622,10 @@
     return true;
   }
   function end(){
+    if(background){
+      const image=canvas.transferToImageBitmap();
+      self.postMessage({image,calls,triangles},[image]);return;
+    }
     canvas.dataset.drawCalls=String(calls);
     canvas.dataset.triangles=String(triangles);
     canvas.style.visibility=calls?'visible':'hidden';
@@ -506,6 +638,6 @@
     wanted.add(group);
     request(group);
   }
-  Object.assign(studio,{begin,draw,end,prepare,has:name=>!canvas.hidden&&products.has(name)});
+  Object.assign(studio,{begin,draw,end,prepare,has:available});
   for(const group of wanted)request(group);
-})();
+});
