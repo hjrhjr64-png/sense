@@ -81,6 +81,7 @@
     scale=Math.min(sx,sy);
     const fill=Math.max(sx,sy);
     inkX=scale/sx;inkY=scale/sy;heroDirty=true;
+    drawCityTiles();
     const dimensions={'--stage-x':sx,'--stage-y':sy,'--ink-x':scale/sx,'--ink-y':scale/sy,
       '--fill-x':fill/sx,'--fill-y':fill/sy,'--fit-to-fill':scale/fill};
     for(const [name,value] of Object.entries(dimensions))stage.style.setProperty(name,value);
@@ -398,16 +399,63 @@
   }
   window.SenseShapes={cityExit,demo:demoMask};
   const bg=layer(byId('city'),'634:13055'),street=layer(byId('city'),'634:13056');
+  // One 2×4 stream supplies the surrounding tiles. The center stays independent
+  // so the walk never restarts when the other clips become visible.
+  const walkFilm=street.querySelector('video'), tileFilm=bg.querySelector('video');
+  const tilePoster=bg.querySelector('img'), tiles=bg.querySelector('canvas').getContext('2d');
+  // Horizontal focal points keep the subjects in view on portrait screens.
+  const tileFocus=[.64,.405,.20,.33,.45,.68,.50,.59];
+  const frame=document.createElement('canvas');
+  frame.width=1280;frame.height=1440;
+  const frameContext=frame.getContext('2d',{alpha:false});
+  function drawCityTiles(){
+    const playing=!reduced.matches && !tileFilm.paused && tileFilm.readyState>=2;
+    if(!playing && !tilePoster.naturalWidth)return;
+    const source=playing?frame:tilePoster;
+    if(playing)frameContext.drawImage(tileFilm,0,0);
+    const w=640*inkY,h=360*inkX;
+    for(let i=0;i<8;i++){
+      const target=i<4?i:i+1;
+      tiles.drawImage(source,(i%2)*640+(640-w)*tileFocus[i],(i>>1)*360+(360-h)/2,
+        w,h,(target%3)*640,Math.floor(target/3)*360,640,360);
+    }
+  }
+  tilePoster.addEventListener('load',drawCityTiles);
+  if(tileFilm.requestVideoFrameCallback){
+    const paintFrame=()=>{
+      drawCityTiles();
+      tileFilm.requestVideoFrameCallback(paintFrame);
+    };
+    tileFilm.requestVideoFrameCallback(paintFrame);
+  }else tileFilm.addEventListener('timeupdate',drawCityTiles);
+  tileFilm.addEventListener('error',drawCityTiles);
+  walkFilm.addEventListener('playing',()=>walkFilm.classList.add('playing'));
+  walkFilm.addEventListener('error',()=>walkFilm.classList.remove('playing'));
+  let videoMode=0;
+  function cityVideos(mode){
+    if(reduced.matches || document.hidden)mode=0;
+    if(videoMode===mode)return;
+    videoMode=mode;
+    for(const video of [walkFilm,tileFilm]){
+      const on=mode===2 || (mode===1 && video===walkFilm);
+      if(!on){video.pause();continue;}
+      if(!video.paused)continue;
+      video.muted=true;
+      if(!video.hasAttribute('src'))video.src=video.dataset.loop;
+      video.play().catch(()=>{}); // The corresponding WebP stays visible if autoplay is blocked.
+    }
+    if(reduced.matches)drawCityTiles();
+  }
   const total=layer(byId('city'),'634:13060');
   const people=new Intl.NumberFormat('en-US');
   function streetSequence(a,b,t){
     const l=shots.lens(t), reveal=smooth(between(t,0,.115));
-    // Only the scroll position changes the framing of the still photographs.
+    // The user controls the framing independently of video playback.
     const grid=smooth(between(t,.58,.99));
     paint(b,'opacity',reveal);paint(b,'z-index',6);
     const diameter=Math.max(2,l.w*reveal);
     paint(b,'clip-path',roundedWindow(l.cx,l.cy,diameter,l.h*reveal,0,l.h*.5*reveal*inkX/inkY,l.h*.5*reveal));
-    // Keep the entire solo photograph on screen before the grid begins to retreat.
+    // Keep the solo film on screen before the grid begins to retreat.
     // The full-resolution center tile and the eight neighbors share the same scale.
     const magnification=mix(3,1,grid);
     const opening=easeOut(between(t,.015,.47));
@@ -1084,6 +1132,9 @@
       paint(plate,'opacity',1-smooth(between(t,.07,.87)));
     }
     if(visible.has(dialogue))conversation(scriptLength*between(position,filmStart,filmEnd));
+    // Start the eight neighbors just before the center pulls back.
+    const gridVisible=(a.id==='city' && t<.43) || (a.id==='hero' && t>.45);
+    cityVideos(gridVisible?2:a.id==='hero' && t>.015?1:0);
     for(const n of headerLabels)paint(n,'opacity',a.id==='hero'?1-smooth(between(t,0,.17)):0);
     inspectClip.hidden=!(a.id==='hero' && t===0 && hasExterior());
     if(reduced.matches){
@@ -1260,7 +1311,8 @@
   });
   window.addEventListener('sense-model',()=>{heroDirty=true;previousPosition=-1;schedule();});
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden){previousPosition=-1;schedule();}
+    if(document.hidden)cityVideos(0);
+    else{previousPosition=-1;schedule();}
   });
   reduced.addEventListener('change',()=>{ride=null;previousPosition=-1;if(reduced.matches&&intro)finishIntro();schedule();});
   const focusable=node=>[...node.querySelectorAll('a[href],button:not([disabled]),input:not([disabled])')].filter(n=>!n.closest('[inert],[hidden]')&&n.getClientRects().length);

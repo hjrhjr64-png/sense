@@ -59,7 +59,7 @@
   #hero [data-layer="628:12583"] p,#demo [role=heading] p { display:inline; }
   :is(#hero [data-layer="628:12583"],#demo [role=heading]) :is(.copy-rows,.copy-mask,.copy-line) { display:inline; }
   /* Unlike the desktop stage these boxes already have the screen aspect. */
-  #city [data-name="SENSE / walk"] > img { object-fit:cover; scale:none; }
+  #city [data-name="SENSE / walk"] > :is(img,video) { object-position:42% 50%; scale:none; }
   #city [data-name="SENSE / city"],#city [data-name=Scrim] { width:100% !important; height:100% !important; }
   #city [data-name="SENSE / walk"] { width:33.334% !important; height:33.334% !important; left:33.333% !important; top:33.333% !important; }
   #city [data-name="Number mask"] { top:46% !important; width:100% !important; height:142px !important; }

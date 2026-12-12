@@ -147,20 +147,20 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 }
 .photo-details { --text-x:var(--fit-to-fill,1); --text-y:var(--fit-to-fill,1); }
 
-/* Crop each city photograph inside its own tile so all nine cells stay aligned
-   while the central high-resolution street photograph pulls back into place. */
-.city-tiles { position:absolute; inset:0; display:grid; grid-template:repeat(3,1fr) / repeat(3,1fr); }
-.city-tiles > span, [data-name="SENSE / walk"] { overflow:clip; }
-.city-tiles > span { position:relative; --left:0%; --top:0%; --origin-x:16.666667%; --origin-y:16.666667%; }
-.city-tiles > :nth-child(3n+2) { --left:-100%; --origin-x:50%; }
-.city-tiles > :nth-child(3n) { --left:-200%; --origin-x:83.333333%; }
-.city-tiles > :nth-child(n+4) { --top:-100%; --origin-y:50%; }
-.city-tiles > :nth-child(n+7) { --top:-200%; --origin-y:83.333333%; }
-.city-tiles img {
-  position:absolute; left:var(--left); top:var(--top); width:300%; height:300%;
-  scale:var(--fill-x,1) var(--fill-y,1); transform-origin:var(--origin-x) var(--origin-y);
+/* Keep the same center film through the lens zoom and the 3×3 reveal. */
+.city-tiles, .city-tiles canvas, [data-name="SENSE / walk"] > :is(img,video) {
+  position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
 }
-[data-name="SENSE / walk"] > img { scale:var(--fill-x,1) var(--fill-y,1); }
+.city-tiles video { position:absolute; width:1px; height:1px; opacity:0; }
+[data-name="SENSE / walk"] { overflow:clip; }
+[data-name="SENSE / walk"] > :is(img,video) {
+  object-fit:cover; scale:var(--fill-x,1) var(--fill-y,1); transform-origin:42% 50%;
+}
+[data-name="SENSE / walk"] > video { opacity:0; }
+[data-name="SENSE / walk"] > video.playing { opacity:1; }
+@media (prefers-reduced-motion:reduce) {
+  #city video { display:none; }
+}
 
 .compact-links {
   position:absolute; pointer-events:auto; top:calc(50px + 34px * var(--ink-y)); left:50%; width:432px; height:169px;
