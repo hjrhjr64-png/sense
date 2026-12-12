@@ -139,6 +139,10 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 .dock-details { z-index:8; --text-x:1; --text-y:1; }
 [data-name="Поле дистанции / под гарнитурой"] { transform-origin:960px 655.5px; }
 .scene[data-dialogue], #entrance { --photo-origin:75% 50%; }
+/* Keep the scan registered to the existing outline until the photo arrives. */
+#dialogue-1 [data-name="SENSE / entrance"] {
+  background:#101110 url("assets/entrance-contours.svg") center/100% 100% no-repeat;
+}
 [data-name="Forehead fit"], [data-name="Rear fit"],
 [data-name="Вход / фото и выделение"], #entrance > [data-name], .photo-details,
 [data-name="Наведение SENSE"] > [data-name="Угловые метки и оптическая привязка"] {
