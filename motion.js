@@ -1115,9 +1115,11 @@
   const introCounter=layer(loader,'634:12835'), metal=loader.querySelector('.signal-product');
   const captions=[layer(loader,'655:13108'),...loader.querySelectorAll(':scope > .copy')];
   let heroDirty=true,heroPose,drawSignal,streetPrimed=false,labels;
+  // Keep the signal, counter and hero reveal on the same storyboard clock.
+  const introPlaybackRate=2;
   function playIntro(now){
     if(!introStart)introStart=now;
-    const ms=Math.max(0,now-introStart);
+    const ms=Math.max(0,now-introStart)*introPlaybackRate;
     const q=(start,end)=>smooth(between(ms,start,end));
     if(heroDirty || ms>=12000){
       resetVisible();show(hero,1,false);show(loader,5,false);prepareCopy(hero);prepareCopy(loader);
