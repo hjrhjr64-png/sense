@@ -106,7 +106,8 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 #preloader { background:#000; }
 #preloader .copy-mask, #hero .copy-mask, [data-name="Navigation"] .copy-mask { clip-path:inset(0 -.15em); }
 #preloader [data-layer="655:13108"] { overflow:clip; }
-.hero-front { opacity:0; }
+/* Retire the poster on presentation of the first frame, independent of scroll. */
+.has-shell .hero-cover, .has-clip .hero-cover, .hero-front { opacity:0; }
 #hero:focus-within .inspect-clip:focus-visible { outline-offset:-4px; }
 .signal-product, .front-backup, .hero-front {
   position:absolute; left:50%; top:50%; translate:-50% -50%;

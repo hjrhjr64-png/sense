@@ -74,13 +74,13 @@
     if(strip || studio.has('shell') || studio.has('clip'))return;
     strip=new Image();
     strip.onload=()=>window.dispatchEvent(new Event('sense-model'));
-    strip.src='assets/clip-turn.webp';
+    strip.src='assets/clip-turn.webp?v=sense-satin1';
   }
   function previewTurn(t){
     const pose=openingPose(t);
     place(poster,pose,78*pose[2]);
     if(t>.02 && !strip)primeTurn();
-    if(!strip?.naturalWidth || t<=.02){preview.style.opacity='';return;}
+    if(!strip?.naturalWidth || t<=.12){preview.style.opacity='';return;}
     const context=preview.getContext('2d');
     const index=35*progress(t,.12,.365),i=Math.floor(index);
     const {width:w,height:h}=preview;
@@ -93,7 +93,7 @@
     }
     // A 352 × 512 center crop of each 672 × 672 render.
     place(preview,pose,78*pose[2]*w/672);
-    preview.style.opacity=String(ease(progress(t,.02,.12)));
+    preview.style.opacity=String(ease(progress(t,.12,.145)));
   }
   const backup=document.querySelector('.front-backup');
   function place(object,pose,size){
@@ -255,8 +255,6 @@
     }
     if(a==='hero'){
       const live=studio.has('clip') || studio.has('shell');
-      const blend=live?Math.max(ease(progress(t,.02,.12)),clamp(Math.hypot(dragAngle,dragPitch)/5)):0;
-      cover.style.opacity=String(1-blend);
       if(!live)previewTurn(t);
       else if(strip){
         preview.style.opacity='';

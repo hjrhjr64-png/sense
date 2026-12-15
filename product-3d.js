@@ -285,10 +285,13 @@
         `);
     };
   }
-  function materialFor(name,values) {
+  function materialFor(name,values,onClip) {
     const [color,metalness,roughness,grain,clearcoat=0,coatRoughness=.13,spec=.5]=values;
     const tone=new T.Color(...color);
     const brushed=/сатинированный/.test(name);
+    const satin=brushed && onClip;
+    const porcelain=onClip && /Фарфор/.test(name);
+    if(porcelain)tone.multiplyScalar(1.15);
     const grip=/Нескользящий/.test(name);
     if(grip)tone.multiplyScalar(1.28);
     const glass=/защитное стекло/.test(name);
@@ -324,9 +327,9 @@
            vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
            float strip=stripReflection(coverPosition,ray,normalize(vec3(-.84,-.53,-.14)))+
              .65*stripReflection(coverPosition,ray,normalize(vec3(.84,-.53,-.14)));
-           outgoingLight+=strip*vec3(.060,.066,.072);
+           outgoingLight+=vec3(.0027,.0031,.0046)+strip*vec3(.009,.010,.011);
            // The same strip illuminates the lenses beneath the tinted pane.
-           diffuseColor.a=1.-mix(density,min(1.,1.-opacity+.16),clamp(strip,0.,1.));
+           diffuseColor.a=1.-mix(density,min(1.,1.-opacity+.115),clamp(strip,0.,1.));
            #include <opaque_fragment>`);
       };
     }else if(/Просветлённая оптика|Сенсор глубины|Дымчатое стекло/.test(name)){
@@ -337,30 +340,31 @@
         mat.onBeforeCompile=shader=>{
           shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
             vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-            vec3 rimLight=normalize(vec3(-.994,-.075,.07));
-            vec2 delta=vec2(dot(ray-rimLight,normalize(vec3(-rimLight.y,rimLight.x,0.)))/.078,(ray.z-rimLight.z)/.44);
+            vec3 rimLight=normalize(vec3(.87,-.49,.13));
+            vec2 delta=vec2(dot(ray-rimLight,normalize(vec3(-rimLight.y,rimLight.x,0.)))/.060,(ray.z-rimLight.z)/.29);
             float streak=exp(-dot(delta,delta))*smoothstep(.88,.97,dot(ray,rimLight));
-            outgoingLight+=streak*vec3(1.05,1.16,1.19);
+            outgoingLight+=streak*vec3(1.1,1.27,1.38);
             #include <opaque_fragment>`);
         };
       }
     }
     if(grain && !glass){
-      // The soft directional highlight comes from the BRDF. Keep the satin
-      // microfinish equiaxed in object millimetres on every face of the shell.
-      const grainScale=brushed
+      // Follow the exported brushing axes on the clip. Object coordinates
+      // keep the fine marks fixed to the metal during an orbit.
+      const grainScale=brushed && !satin
         ? new T.Vector3().setScalar(grain.scale*2)
         : new T.Vector3(...grain.axis).multiplyScalar(grain.scale);
+      const variation=satin ? .052 : .018;
       const finishRange=brushed
-        ? new T.Vector3(roughness-.018,roughness+.018,grain.amplitude)
+        ? new T.Vector3(roughness-variation,roughness+variation,grain.amplitude)
         : new T.Vector3(grain.low,grain.high,grain.amplitude);
       if(brushed)mat.anisotropy=.16;
-      mat.customProgramCacheKey=()=> brushed?'sense-brushed-metal':'sense-material-grain';
+      mat.customProgramCacheKey=()=> satin?'sense-clip-satin':brushed?'sense-brushed-metal':'sense-material-grain';
       mat.onBeforeCompile=shader=>{
         shader.uniforms.finishScale={value:grainScale};
         shader.uniforms.finishRange={value:finishRange};
         shader.uniforms.finishGain={value:grain.gain};
-        shader.uniforms.finishResponse={value:brushed?.08:grip?.59:.39};
+        shader.uniforms.finishResponse={value:satin ? .20 : brushed ? .08 : grip ? .59 : porcelain ? .12 : .39};
         shader.vertexShader='varying vec3 localSurface;\n#ifdef USE_ANISOTROPY\nvarying vec3 grainAlong, grainAcross;\n#endif\n'+shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\nlocalSurface=position;\n#ifdef USE_ANISOTROPY\ngrainAlong=mat3(modelViewMatrix)*vec3(0,0,1);grainAcross=mat3(modelViewMatrix)*vec3(1,0,0);\n#endif');
         shader.fragmentShader=`varying vec3 localSurface;
@@ -413,6 +417,16 @@
               tbn=mat3(across,cross(normal,across),normal);
             #endif
           `);
+        if(satin){
+          // Recover the narrow overhead softbox lost in the filtered environment.
+          shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+            vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+            float topBox=dot(reflected,normalize(vec3(-.044,.745,.666)));
+            float shine=pow(smoothstep(.78,.99,topBox),2.6);
+            outgoingLight*=vec3(1.015,1.015,1.035)*(1.+.12*grain);
+            outgoingLight+=shine*vec3(7.1,7.05,6.95);
+            #include <opaque_fragment>`);
+        }
       };
     }
     applyDisplay(mat);
@@ -479,7 +493,7 @@
       const mapped=rear || ((part.group==='shell'||part.group==='dock') && !part.actor);
       const materialKey=part.material+(part.actor==='frontCover'?' / cover':'')+(mapped?' / '+part.group:'');
       if(!materials.has(materialKey)){
-        const finish=materialFor(part.material,data.materials[part.material]);
+        const finish=materialFor(part.material,data.materials[part.material],part.group==='shell'||part.group==='clip');
         if(mapped)applyContact(finish,rear?'shell':part.group);
         else if(part.occlusion!==undefined){
           const previous=finish.onBeforeCompile.bind(finish),key=finish.customProgramCacheKey();
