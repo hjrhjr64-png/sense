@@ -79,11 +79,12 @@
       }
     }
     window.SenseNavigation.fold(scrollY>0,true);
+    window.SenseNavigation.resize();
     const sx=viewport.clientWidth/1920,sy=height/1080;
     scale=Math.min(sx,sy);
     const fill=Math.max(sx,sy);
     inkX=scale/sx;inkY=scale/sy;heroDirty=true;
-    stillCloud=null;
+    heroPose=shots.frameHero();
     drawCityTiles();
     const dimensions={'--stage-x':sx,'--stage-y':sy,'--ink-x':scale/sx,'--ink-y':scale/sy,
       '--fill-x':fill/sx,'--fill-y':fill/sy,'--fit-to-fill':scale/fill};
@@ -101,7 +102,7 @@
   function prepareImages(scene) {
     if (!decoded.has(scene)) {
       const images=[...scene.querySelectorAll('img')].filter(image=>{
-        // The surrounding grid is still fully masked during the lens zoom.
+        // The surrounding grid stays behind the full-screen film.
         if(scene.id==='city' && image.closest('.city-tiles')){
           image.loading='eager';return false;
         }
@@ -168,7 +169,7 @@
   }
   // Entry is a scroll threshold, but the animation runs to completion on its own.
   const entrances={
-    city:.50,'main-button':.90,'voice-button':.84,'spring-clip':.86,'usb-c':.87,
+    'main-button':.89,'voice-button':.84,'spring-clip':.86,'usb-c':.87,
     camera:.61,depth:.20,infrared:.20,'sound-map':.76,
     'spatial-audio':.96,'voice-control':.96,'bone-conduction':.96,'open-ear':.96,
     fits:.86,dock:.81,alignment:.94,charging:.86,kits:.88
@@ -193,7 +194,6 @@
           }
         }
         if(scene.id==='fits')start=label.getAttribute('role')==='heading'?40:315;
-        if(scene.id==='city')start=label.closest('.projection')?0:180;
         if(optics){
           // The index and spectrum label travel with the card. They share
           // the title's mask timing, even after an orientation change.
@@ -377,16 +377,6 @@
     }
     return 'inset('+(cy-h/2)+'px '+(1920-cx-w/2)+'px '+(1080-cy-h/2)+'px '+(cx-w/2)+'px round '+rx+'px / '+ry+'px)';
   }
-  // Masks are measured in the same square pixels as the 3D meshes.
-  function cityExit(t){
-    const u=between(t,.045,.43)*2;
-    const unit=layout.mobile?Math.min(layout.w*.70/36,layout.h*.59/52)/scale:12.2;
-    // Reach the face of the clip at u=1 without easing to a stop there.
-    const cover=1.15*Math.max(1920/(36*inkX),1080/(52*inkY));
-    const radius=v=>unit*1.18*v*v/(v+.18);
-    const z=radius(u)+Math.max(0,cover-radius(2))*smooth(u-1);
-    return roundedWindow(960,540,36*z*inkX,52*z*inkY,0,8*z*inkX,8*z*inkY);
-  }
   function demoMask(t){
     // Isotropic radius with continuous acceleration, including the first pixels.
     const end=Math.hypot(layout.w,layout.h)*.54;
@@ -409,7 +399,7 @@
     paint(scene.querySelector('[data-name^="Посадка /"]'),'opacity',smooth(between(t,end,1)));
     paint(scene,'clip-path',roundedWindow(cx,cy,641*z*inkX,342*z*inkY,0,r*z*inkX,r*z*inkY));
   }
-  window.SenseShapes={cityExit,demo:demoMask};
+  window.SenseShapes={demo:demoMask};
   const bg=layer(byId('city'),'634:13055'),street=layer(byId('city'),'634:13056');
   // One 2×4 stream supplies the surrounding tiles. The center stays independent
   // so the walk never restarts when the other clips become visible.
@@ -417,8 +407,8 @@
   const tilePoster=bg.querySelector('img'), tiles=bg.querySelector('canvas').getContext('2d');
   // Horizontal focal points keep the subjects in view on portrait screens.
   const tileFocus=[.64,.405,.20,.33,.45,.68,.50,.59];
-  // Map each source clip to a grid cell. Row three shows bridge, station, cane.
-  const tileTargets=[0,1,2,3,5,8,7,6];
+  // Map each source clip to a grid cell. Row three shows cane, station, bridge.
+  const tileTargets=[0,1,2,3,5,6,7,8];
   const frame=document.createElement('canvas');
   frame.width=1280;frame.height=1440;
   const frameContext=frame.getContext('2d',{alpha:false});
@@ -468,34 +458,32 @@
   }
   const total=layer(byId('city'),'634:13060');
   const people=new Intl.NumberFormat('en-US');
-  function streetSequence(a,b,t){
-    const l=shots.lens(t), reveal=smooth(between(t,0,.115));
-    // The user controls the framing independently of video playback.
-    const grid=smooth(between(t,.58,.99));
-    paint(b,'opacity',reveal);paint(b,'z-index',6);
-    const diameter=Math.max(2,l.w*reveal);
-    paint(b,'clip-path',roundedWindow(l.cx,l.cy,diameter,l.h*reveal,0,l.h*.5*reveal*inkX/inkY,l.h*.5*reveal));
-    // Keep the solo film on screen before the grid begins to retreat.
-    // The full-resolution center tile and the eight neighbors share the same scale.
-    const magnification=mix(3,1,grid);
-    const opening=easeOut(between(t,.015,.47));
-    const width=t<.50?mix(480,1920,opening):640*magnification;
-    paint(street,'transform','translate('+(l.cx-960)*(layout.mobile?layout.sx:1)+'px,'+(l.cy-540)*(layout.mobile?layout.sy:1)+'px) scale('+width/640+')');
-    paint(bg,'transform','scale('+magnification+')');paint(bg,'opacity',smooth(between(t,.51,.58)));
-    paint(layer(b,'634:13057'),'opacity',.52*easeOut(between(t,.44,.53)));
-    const count=Math.round(47000000*grid);
-    total.classList.toggle('at-key',count===47000000);
-    const counter=total.querySelector('.copy-line'),value=people.format(count);
-    if(counter.textContent!==value)counter.textContent=value;
-    const fallback=layer(a,'628:12568');
-    if(!hasExterior()){
-      paint(fallback,'left',(l.cx-216)+'px');paint(fallback,'top',(l.bodyY-302)+'px');
-      paint(fallback,'transform','scale('+l.zoom+')');paint(fallback,'transform-origin','center');
-    }
-    for(const n of a.querySelectorAll('.audience,.wordmark,[data-layer="628:12571"],[data-layer="628:12583"],[data-layer="628:12584"]'))paint(n,'opacity',1-smooth(between(t,0,.18)));
+  function setCount(number){
+    const row=total.querySelector('.copy-line');
+    const value=people.format(number);
+    if(row.textContent!==value)row.textContent=value;
   }
-  // Keep the scanner in screen space. Only the returns on the product follow
-  // its orthographic scale. A hit has a flight time, flash and afterglow.
+  function streetSequence(a,b,t){
+    // 02 / 12–17. Translate the whole film over the stationary product.
+    const y=shots.sample(between(t,.38,.63),[1080,972,765,540,284,82,0]);
+    paint(b,'z-index',6);
+    paint(b,'transform','translate3d(0,'+y/10.8+'%,0)');
+    // The full-size film stays in the center while the neighbors enter.
+    const grid=shots.sample(between(t,.75,1),[0,.10,.36,.63,.84,.97,1]);
+    const magnification=3-2*grid;
+    for(const node of [street,bg])paint(node,'transform','scale('+magnification+')');
+    paint(layer(b,'634:13057'),'opacity',smooth(between(t,.63,.69)));
+    const title=smooth(between(t,.63,.70)), corners=smooth(between(t,.68,.75));
+    for(const line of b.querySelectorAll('.copy-line')){
+      const q=line.closest('.projection')?title:corners;
+      paint(line,'transform','translateY('+130*(1-q)+'%)');
+    }
+    setCount(Math.round(47000000*grid));
+    for(const node of a.querySelectorAll('.hero-title,.hero-description,.hero-wave')){
+      paint(node,'opacity',1-smooth(between(t,0,.12)));
+    }
+  }
+  // Returns for the separate infrared → door sequence.
   const packed=Uint8Array.from(atob(window.SenseLidar || ''),c=>c.charCodeAt(0));
   const samples=[];
   let seed=341941;
@@ -526,107 +514,6 @@
         schedule();
       }
     }).catch(()=>{}); // The original still is also the offline fallback.
-  }
-
-  // The outline is local to the page. Extra surface samples never block the counter.
-  let streetPoints;
-  function loadWalk(){
-    if(!intro || !samples.length || !window.SenseWalk)return;
-    const {outline,edges}=window.SenseWalk();
-    if(outline.length!==samples.length)return;
-    streetPoints={outline,edges,detail:null,arrival:-1};
-    // Start the optional detail layer after the first paint.
-    setTimeout(()=>{
-      if(!intro)return;
-      fetch('assets/walk.bin?v=4',{priority:'high'}).then(r=>r.ok?r.arrayBuffer():null).then(buffer=>{
-        if(!streetPoints || buffer?.byteLength!==samples.length*1.5*Uint32Array.BYTES_PER_ELEMENT)return;
-        streetPoints.detail=new Uint32Array(buffer);
-      }).catch(()=>{}); // The local outline can complete the entire animation.
-    },270);
-  }
-
-  function scanStreet(context,t){
-    const {mobile,w,h,sx,sy}=layout;
-    const [cx,cy,unit]=mobile?layout.hero:[967,570,11.6];
-    const k=unit/11.6,dotScale=mobile?Math.max(1,k):1;
-    const street=streetPoints;
-    if(street?.detail && street.arrival<0 && t<.44)street.arrival=t;
-    // A single focal length preserves circular clocks on every aspect ratio.
-    // The canopy, side wings and paving extend beyond the photographic frame.
-    const landscape=smooth(between(w/h,.83,1.56));
-    const spacing=Math.min(h*mix(.93,1.105,landscape)/941,w/714);
-    const pixelX=spacing/sx,pixelY=spacing/sy;
-    const horizon=540+mix(26,90,landscape)*pixelY;
-    // Keep a branch in the upper frame when the portrait crop loses the tree trunk.
-    const canopy=mobile?Math.max(0,636-horizon/pixelY):0;
-    context.fillStyle='#fff';
-    function project(points,layer){
-      const extra=layer!==0;
-      const count=points?points.length:samples.length;
-      const arrived=layer===1?Math.max(.052,street.arrival):0;
-      // Preserve the last half of the intro if detail arrives on a slow connection.
-      const windowLength=extra?Math.min(.354,.49-arrived):.275;
-      const revealTime=(t-arrived)/windowLength;
-      if(revealTime<=0 && points)return;
-      for(let i=0;i<count;i++){
-        const d=samples[i%samples.length];
-        if(layer===2 && d.depth>.37)continue;
-        let x=cx+(d.x-967)*inkX*k,y=cy+(d.y-570)*inkY*k;
-        let light=d.alpha*.87,size=d.size*dotScale,clock=false;
-        if(points && t<.97){
-          // Seeded per point, independent of position and frame rate.
-          // Let the outline emerge first, then fill in the surface texture.
-          let opacity=1;
-          if(revealTime<1){
-            const jitter=extra?d.lag/.105:d.birth/.415;
-            const start=.84*(extra?jitter:jitter*jitter);
-            opacity=smooth((revealTime-start)/(d.flight*2.4));
-            if(!opacity)continue;
-          }
-          // Packed coordinates in the extended reference plane, inverse depth and reflectance.
-          const bits=points[i],u=(bits&4095)-1200,v=(bits>>>12&2047)-430;
-          const z=(bits>>>23&31)/31,brightness=(bits>>>28)/15;
-          // Anchor each return to the same screen position until assembly.
-          const dx=960+(u-836)*pixelX;
-          const leaves=v<235 && u<1008?canopy*(1-smooth(between(v,60,235))):0;
-          const dy=horizon+(v+leaves-616)*pixelY;
-          if((extra || t<=.50) && (dx<-14 || dx>1920 || dy<-14 || dy>1080))continue;
-          const lag=.128*Math.max(0,1-Math.abs(u-836)/836)+.084*z+d.lag*.36;
-          const lift=between(t,.50+lag,.76+lag*.82);
-          const gather=smooth(lift);
-          const strength=extra?1-smooth(lift*1.95):1;
-          if(!strength)continue;
-          const twist=gather*(1-gather)*d.drift*6;
-          const angle=d.phase+t*4.2;
-          x=gather?mix(dx,x,gather)+twist*Math.cos(angle):dx;
-          y=gather?mix(dy,y,gather)+twist*Math.sin(angle):dy;
-          if(x<-20 || x>1920 || y<-20 || y>1080)continue;
-          clock=(u-1094)**2+(v-266)**2<39**2 && gather<.02;
-          const corner=between(x,mobile?820:418,mobile?970:607);
-          const counter=mobile?between(912-y,0,47):between(841-y,0,128);
-          const header=mix(between(y,57,123),1,between(Math.min(x,1920-x),mobile?Math.min(790,220/sx):256,mobile?Math.min(960,278/sx):420));
-          const footer=mix(between(1030-y,0,74),1,between(1920-x,mobile?580:184,mobile?790:340));
-          const mask=Math.min(header,footer,mix(counter,1,corner));
-          const glow=clock?Math.min(1,brightness*1.38):brightness;
-          light=mix(glow*mask,light,gather)*strength*opacity;
-          size=mix((2.02+glow*.95+z*.22)*spacing/scale,size,gather);
-        }else if(!points){
-          // Even without scan data, reveal the device in place, never a full-screen scatter.
-          light*=smooth(between(t,d.birth*.73,.67+d.lag));
-        }
-        if(light<=.006)continue;
-        context.globalAlpha=light;
-        if(clock)context.fillStyle='#ff671c';
-        context.fillRect(x,y,size*inkX,size*inkY);
-        if(clock)context.fillStyle='#fff';
-      }
-    }
-    project(street?.outline,0);
-    if(street && t<.86){
-      if(street.arrival>=0)project(street.detail,1);
-      project(street.edges,2);
-    }
-    context.globalAlpha=1;
   }
 
   function scanDoor(context,t){
@@ -706,9 +593,18 @@
       return;
     }
     if(a.id==='city'){
-      paint(a.querySelector('.projection'),'opacity',1-smooth(between(t,.045,.21)));
-      if(!hasExterior())paint(b.querySelector('[data-poster]'),'opacity',smooth(between(t,.27,.39)));
-      paint(b,'clip-path',cityExit(t));return;
+      // 03 / 02–10. All captions, films and the finished count travel together.
+      const rise=smooth(between(t,0,.45));
+      paint(a,'z-index',6);
+      paint(a,'transform','translate3d(0,'+(-100*rise)+'%,0)');
+      if(!hasExterior()){
+        const zoom=smooth(between(t,.45,.86));
+        const backup=b.querySelector('.front-backup');
+        backup.hidden=false;
+        paint(backup,'opacity',1-zoom);
+        paint(b.querySelector('[data-poster]'),'opacity',zoom);
+      }
+      return;
     }
     if(['usb-c','camera','depth','infrared'].includes(a.id)){
       const first=a.id==='usb-c',last=a.id==='infrared';
@@ -1109,7 +1005,9 @@
   // A click is not a scroll cancellation. A scrollbar drag is detected in rideFrame.
   window.addEventListener('pointerdown',()=>{wheelStep=null;});
   const siteHeader=document.querySelector('[data-name="SENSE / Site header"]');
-  const headerLabels=siteHeader.querySelectorAll(':scope > .copy');
+  siteHeader.addEventListener('transitionend',event=>{
+    if(event.target===siteHeader && event.propertyName==='translate' && headerHidden)window.SenseNavigation.fold(true,true);
+  });
   const inspectClip=document.querySelector('.inspect-clip');
   function update(now) {
     request=0;
@@ -1118,7 +1016,7 @@
     if (intro) { playIntro(now); commitVisible(); return; }
     const target=clamp(rideFrame(now)??scrollY/height,0,length+.001);
     if(target<=0)headerHidden=false;
-    else if(target!==lastNative)headerHidden=target>lastNative && (target>.31 || returning || headerHidden);
+    else if(target!==lastNative)headerHidden=target>lastNative && (target>.015 || returning || headerHidden);
     if(target!==lastNative)returning=target>0&&target<lastNative;
     lastNative=target;
     const manual=target>=ir.start-.001 && target<=at('open-ear')+sceneMap.get('open-ear').hold;
@@ -1129,7 +1027,7 @@
       // Cascade two short low-pass filters. A pause must never bypass easing.
       const dt=delta>100?16.67:Math.min(42,delta);
       const heroT=displayed/steps[0].travel;
-      const cityEase=smooth(between(heroT,.42,.58))*(1-smooth(between(heroT,1,1.08)));
+      const cityEase=smooth(between(heroT,.25,.38))*(1-smooth(between(heroT,1.32,1.47)));
       const weight=1-Math.exp(-dt/(57+50*cityEase));
       filtered+=(target-filtered)*weight;
       displayed+=(filtered-displayed)*weight;
@@ -1142,7 +1040,8 @@
     if(header){
       header.style.translate=headerHidden?'0 var(--hide-y,-160%)':'0 0';
       header.inert=headerHidden;
-      window.SenseNavigation.fold(scrollY>0,reduced.matches || headerHidden);
+      // Collapse only after the full navigation is above the viewport.
+      if(!headerHidden || reduced.matches)window.SenseNavigation.fold(target>0,reduced.matches);
     }
     let i=steps.findIndex((s,k)=>k===steps.length-1 || position<steps[k+1].start-.00001);
     const a=steps[i], b=steps[i+1];
@@ -1170,12 +1069,11 @@
     if(position!==previousPosition)reversing=position<previousPosition;
     reverseLimit=1;
     show(a.node,1,same||active===a);prepareCopy(a.node);reveal(a.node,true);
-    if(a.id==='city'&&!total.classList.contains('at-key')){
-      total.classList.add('at-key');total.querySelector('.copy-line').textContent='47,000,000';
-    }
+    if(a.id==='city' || (reduced.matches && b?.id==='city' && t>0))setCount(47000000);
+    if(a.id==='main-button')a.node.querySelector('.front-backup').hidden=true;
     if(b && t>0 && !same){
       show(b.node,2,active===b);prepareCopy(b.node);
-      const gate=entrances[b.id];
+      const gate=entrances[b.id]??1;
       reverseLimit=between(t,Math.max(0,gate-.44),gate);
       reveal(b.node,t>=gate||reduced.matches);
       transition(a.node,b.node,t);
@@ -1186,9 +1084,8 @@
     }
     if(visible.has(dialogue))conversation(position);
     // Start the eight neighbors just before the center pulls back.
-    const gridVisible=(a.id==='city' && t<.43) || (a.id==='hero' && t>.45);
-    cityVideos(gridVisible?2:a.id==='hero' && t>0?1:0);
-    for(const n of headerLabels)paint(n,'opacity',a.id==='hero'?1-smooth(between(t,0,.17)):0);
+    const gridVisible=(a.id==='city' && t<.45) || (a.id==='hero' && t>.60);
+    cityVideos(gridVisible?2:a.id==='hero' && t>.36?1:0);
     inspectClip.hidden=!(a.id==='hero' && t===0 && hasExterior());
     if(reduced.matches){
       loop='';
@@ -1209,93 +1106,69 @@
 
   }
   function schedule(){if(!request)request=requestAnimationFrame(update);}
-  const loader=byId('preloader'), hero=byId('hero'), silhouette=layer(loader,'651:370');
-  const cloud=document.createElement('canvas');cloud.width=1920;cloud.height=1080;cloud.setAttribute('aria-hidden','true');
-  loader.querySelector('.lidar-art').prepend(cloud);
-  const cloudCtx=cloud.getContext('2d');
-  const introCounter=layer(loader,'634:12835');
-  let heroDirty=true, introReady=false;
-  const introAssets=[...hero.querySelectorAll('img')];
-  if(!samples.length){
-    const fallback=silhouette.querySelector('img');
-    fallback.src=fallback.dataset.src;
-    introAssets.push(fallback);
-  }
-  Promise.allSettled(introAssets.map(img=>img.decode())).then(()=>{introReady=true;schedule();});
+  const loader=byId('preloader'), hero=byId('hero'), cloud=loader.querySelector('canvas');
+  const introCounter=layer(loader,'634:12835'), metal=loader.querySelector('.signal-product');
   const captions=[layer(loader,'655:13108'),...loader.querySelectorAll(':scope > .copy')];
-  let settledIntro=false,streetPrimed=false,stillCloud=null;
+  let heroDirty=true,heroPose,drawSignal,streetPrimed=false,labels;
   function playIntro(now){
     if(!introStart)introStart=now;
-    const ms=Math.min(Math.max(0,now-introStart-200),introReady?11000:7920);
-    // Keep the masks and captions still behind the opaque countdown.
-    const refresh=heroDirty || !settledIntro || ms>=8000;
-    if(refresh){
+    const ms=Math.max(0,now-introStart);
+    const q=(start,end)=>smooth(between(ms,start,end));
+    if(heroDirty || ms>=12000){
       resetVisible();show(hero,1,false);show(loader,5,false);prepareCopy(hero);prepareCopy(loader);
       if(heroDirty){
         shots.paint('hero',null,0);
-        studio.canvas.style.zIndex='2';heroDirty=false;
+        heroDirty=false;
       }
-      if(!settledIntro && ms>=380)street.querySelector('img').loading='eager';
-      settledIntro=ms>=380;
     }
-    // Give the exterior a head start on constrained links, but leave at
-    // least four seconds to buffer the film before the first scroll.
-    if(!streetPrimed && ms>=380 && (hasExterior() || ms>=5500)){
+    if(!streetPrimed && ms>3200){
       streetPrimed=true;
+      street.querySelector('img').loading='eager';
       bufferWalk();
     }
-    const q=(start,end)=>smooth(between(ms,start,end));
-    const value=String(Math.min(100,Math.floor(ms/80))).padStart(3,'0');
     const ink=introCounter.querySelector('.copy-line');
+    const value=String(Math.min(100,Math.floor(ms/120))).padStart(3,'0');
     if(ink.textContent!==value)ink.textContent=value;
-    if(ms<8840){
-      // Reuse the two stationary poses. Late detail and resize invalidate the city.
-      const t=Math.min(ms/8000,1);
-      const arrival=streetPoints?.arrival;
-      const cityStill=arrival>=0 && t>=Math.max(.052,arrival)+.354 && t<=.50;
-      const pose=t>=.97?'clip':cityStill?'city':null;
-      if(!pose || stillCloud!==pose){
-        cloudCtx.clearRect(0,0,1920,1080);
-        scanStreet(cloudCtx,t);
-        stillCloud=pose;
+    if(ms<=12000)drawSignal?.(ms,layout,heroPose);
+    // Keep the metal exactly registered from the final dots to the paper.
+    cloud.style.opacity=String(1-q(9960,12000));
+    metal.style.opacity=String(q(9960,12000));
+    const offset=115*(1-q(0,290)-q(12000,12300));
+    if(ms>=12000 || !loader.dataset.open){
+      for(const label of captions){
+        const line=label.querySelector('.copy-line');
+        line.style.transform='translateY('+offset+'%)';
       }
+      const marker=layer(loader,'634:12832');
+      marker.style.transform='translateY('+offset*1.8+'%)';
+      if(ms>=290)loader.dataset.open='true';
     }
-    if(!refresh){schedule();return;}
-    const lock=samples.length?0:q(7660,7910),reveal=q(8000,8840);
-    cloud.style.opacity=String(1-lock);
-    silhouette.style.opacity=String(lock);
-    paint(loader,'opacity',1-reveal);
-    const captionAlpha=q(0,380)*(1-q(8000,8480));
-    for(const caption of captions)paint(caption,'opacity',captionAlpha);
-    const nav=layer(hero,'634:12709');
-    const full=layout.mobile?(layout.phone?122:130):layout.compact?155:1024;
-    const width=full*q(8640,9670),height=(layout.mobile?44:60)*q(8640,9090);
-    paint(nav,'clip-path','inset('+((layout.mobile?44:60)-height)/2+'px '+(full-width)/2+'px round 30px)');
-    for(const [id,start] of [['628:12583',8500],['628:12584',8720]]){
-      [...layer(hero,id).querySelectorAll('.copy-line')].forEach((line,i)=>{
-        paint(line,'--line-rise',115*(1-q(start+i*95,start+i*95+610))+'%');
-      });
+    if(ms>=12000){
+      paint(loader,'opacity',1-q(12000,12600));
+      const width=100*(1-q(12580,13260));
+      const [left,right]=hero.querySelectorAll('.hero-wave img');
+      paint(left,'clip-path','inset(0 0 0 '+width+'%)');
+      paint(right,'clip-path','inset(0 '+width+'% 0 0)');
+      const nav=siteHeader.querySelector('nav');
+      if(!labels){
+        labels=[...hero.querySelectorAll('.hero-title .copy-line,.hero-description .copy-line'),
+          nav.querySelector('[data-name="Brand / SENSE"] .copy-line'),
+          ...nav.querySelectorAll('[data-name="Links / Center"] .copy-line'),
+          nav.querySelector('[data-name="Action / Request a demo"] .copy-line')];
+      }
+      const starts=[13260,13500,13625,14200,14265,14325,14385,14445,14500];
+      labels.forEach((line,i)=>paint(line,'transform','translateY('+115*(1-q(starts[i],starts[i]+(i<3?560:490)))+'%)'));
+      const cta=nav.querySelector('[data-name="Action / Request a demo"]');
+      paint(cta,'opacity',q(14300,14600));
+      if(layout.compact)paint(nav,'opacity',q(14200,14720));
     }
-    for(const caption of nav.parentElement.querySelectorAll(':scope > .copy'))paint(caption,'opacity',q(8780,9250));
-    for(const [i,link] of [...nav.querySelectorAll('[data-name="Links / Center"] a')].entries())paint(link,'opacity',q(9370+i*72,9790+i*72));
-    for(const [selector,side] of [['Brand / SENSE',-1],['Action / Request a demo',1]]){
-      const n=nav.querySelector('[data-name="'+selector+'"]');
-      translate(n,side*(side<0?124:181)*(1-q(9200,9780)),0);
-    }
-    const wordmark=layer(hero,'628:12624'),revealed=q(8210,9230);
-    paint(wordmark.querySelector('.copy-mask'),'clip-path','inset('+100*(1-revealed)+'% 0 0)');
-    paint(wordmark,'--line-rise',5.5*(1-revealed)+'%');
-    const features=layer(hero,'628:12571');paint(features,'opacity',q(9330,9890));
-    for(const item of features.querySelectorAll('[data-name^="Характеристика"]')){
-      [...item.querySelectorAll('.copy')].forEach((n,i)=>paint(n,'--line-rise',115*(1-q(9400+i*110,9950+i*110))+'%'));
-    }
-    if(ms>=10250){finishIntro();return;}
+    if(ms>=15000){finishIntro();return;}
     stage.dataset.current='preloader';
     schedule();
   }
   function finishIntro(){
     if(!location.hash || location.hash==='#hero')bufferWalk();
-    intro=false;streetPoints=null;cloud.width=cloud.height=0;
+    intro=false;drawSignal=null;cloud.width=cloud.height=0;
     window.SenseNavigation.dock();document.documentElement.style.overflow='';schedule();
   }
   function go(id,focus=false,edge=''){
@@ -1439,6 +1312,12 @@
     });
   }
   if(reduced.matches || location.hash || scrollY>2){finishIntro();if(location.hash)go(location.hash.slice(1));}
-  else {document.documentElement.style.overflow='hidden';loadWalk();}
+  else {
+    document.documentElement.style.overflow='hidden';
+    window.SenseSignal(cloud).then(draw=>{if(intro)drawSignal=draw;}).catch(()=>{
+      // Offline or failed transfer: never lock the page behind an empty intro.
+      if(intro)finishIntro();
+    });
+  }
   schedule();
 })();

@@ -70,12 +70,6 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 .wordmark { line-height: 0 !important; font-size:0 !important; }
 
 [data-layer="634:13060"] { font-variant-numeric:tabular-nums; }
-[data-layer="634:13060"].at-key { color:transparent !important; width:1134px; }
-[data-layer="634:13060"].at-key > .copy-rows { background:url("assets/projection-total.svg") center / 100% 100% no-repeat; }
-[data-layer="634:12835"].at-key { color:transparent !important; width:396px; }
-[data-layer="634:12835"].at-key > .copy-rows { background:url("assets/loading-087.svg") center / 100% 100% no-repeat; }
-
-
 
 /* The stage grid covers the whole desktop viewport. Text and the optical
    geometry keep square pixels inside this two-axis layout. */
@@ -88,9 +82,10 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 .copy-rows.mono .copy-line { position:relative; top:.055em; }
 [data-name="Navigation"] { --text-x:1; --text-y:1; transform:translate(-50%,-50%) scale(var(--ink-x,1),var(--ink-y,1)) !important; }
 .wordmark > .copy-mask, #demo input { scale:var(--text-x) var(--text-y); transform-origin:left top; }
-#hero .wordmark > .copy-mask { transform-origin:center top; }
+
 .live-product { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; visibility:hidden; }
-.has-shell :is(#hero,#main-button,#voice-button,#spring-clip,#usb-c) [data-poster="clip"],
+.has-shell .front-backup,.has-clip .front-backup,
+.has-shell :is(#main-button,#voice-button,#spring-clip,#usb-c) [data-poster="clip"],
 .has-clip [data-poster="clip"], .has-accessories [data-poster="accessories"] { display:none !important; }
 .floating-header { z-index:12; pointer-events:none; transition:translate .44s cubic-bezier(.33,0,.15,1); }
 .floating-header nav { pointer-events:auto; }
@@ -107,8 +102,33 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 .menu-open .nav-toggle::after { transform:rotate(-45deg); }
 .stage[data-current="voice-button"], .stage[data-current="spring-clip"], .stage[data-current="usb-c"], .stage[data-current="fits"] { cursor:grab; }
 .stage:active { cursor:grabbing; }
+/* 1134:5586 — pose 249 is shared by the signal and the resting hero. */
+#preloader { background:#000; }
+#preloader .copy-mask, #hero .copy-mask, [data-name="Navigation"] .copy-mask { clip-path:inset(0 -.15em); }
+#preloader [data-layer="655:13108"] { overflow:clip; }
+.hero-front { opacity:0; }
+#hero:focus-within .inspect-clip:focus-visible { outline-offset:-4px; }
+.signal-product, .front-backup, .hero-front {
+  position:absolute; left:50%; top:50%; translate:-50% -50%;
+  scale:var(--ink-x) var(--ink-y); pointer-events:none; max-width:none;
+}
+.hero-cover { position:absolute; inset:0; background:var(--paper); pointer-events:none; }
+.hero-wave { position:absolute; inset:0 52px; display:flex; justify-content:space-between; align-items:center; translate:0 15px; pointer-events:none; }
+.hero-wave img { scale:var(--ink-x) var(--ink-y); }
+.hero-wave img:first-child { transform-origin:left; }
+.hero-wave img:last-child { transform-origin:right; }
+.hero-title, .hero-description { position:absolute; bottom:52px; white-space:nowrap; --text-x:1; --text-y:1; scale:var(--ink-x) var(--ink-y); }
+.hero-title { left:52px; font:500 38px/42px Inter,sans-serif; letter-spacing:-.04em; transform-origin:left bottom; }
+.hero-description { right:52px; text-align:right; font:400 18px/24px Inter,sans-serif; letter-spacing:-.017em; transform-origin:right bottom; }
+#city [data-name="Scrim"] {
+  position:absolute; inset:0;
+  background:linear-gradient(#0b0d0dd1,#0b0d0dba 7.5%,#0b0d0d7a 22.5%,#0b0d0d85 30.5%,#0b0d0db0 39.7%,#0b0d0db4 51%,#0b0d0dc2 62%,#0b0d0d8c 69%,#0b0d0d7a 78.8%,#0b0d0db8 91.9%,#0b0d0dd4);
+}
+#city [data-layer="656:370"] .copy-line::before { content:""; display:inline-block; width:.56em; height:.56em; background:var(--accent); margin-right:.72em; }
+#city .projection .copy-rows { margin:0; }
+#city [data-name="Number mask"] .copy-mask { clip-path:none; }
 #city { background:#151613 !important; }
-.inspect-clip { position:absolute; z-index:1; top:24%; left:38%; width:25%; height:58%; cursor:grab; border-radius:20%; }
+.inspect-clip { position:absolute; z-index:1; top:20%; left:29%; width:43%; height:80%; cursor:grab; border-radius:20%; }
 .inspect-clip:active { cursor:grabbing; }
 
 /* Keep the dock's contact dots and leaders over the studio render. */
@@ -135,7 +155,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
   scale:var(--ink-x,1) var(--ink-y,1);
 }
 .pose-poster { width:0; height:0; transform-origin:0 0; }
-.lidar-art [data-layer] { scale:var(--ink-x) var(--ink-y); transform-origin:209px 302px; opacity:0; }
+
 .dock-details { z-index:8; --text-x:1; --text-y:1; }
 [data-name="Поле дистанции / под гарнитурой"] { transform-origin:960px 655.5px; }
 .scene[data-dialogue], #entrance { --photo-origin:75% 50%; }
@@ -151,7 +171,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 }
 .photo-details { --text-x:var(--fit-to-fill,1); --text-y:var(--fit-to-fill,1); }
 
-/* Keep the same center film through the lens zoom and the 3×3 reveal. */
+/* Keep the same center film through the slide and the 3×3 reveal. */
 .city-tiles, .city-tiles canvas, [data-name="SENSE / walk"] > :is(img,video) {
   position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
 }
@@ -310,7 +330,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 .projection,.faq-list,.form-content,.kit-details { position:absolute; inset:0; }
 [data-layer="655:13108"],.projection,.faq-list,.form-content,.kit-details,.optic-body,
 #faq [data-name="Contact us"],#footer [data-name$="· ссылки"],#footer [href="#hero"],
-[data-layer="628:12571"],[data-layer="756:8886"],[data-layer="775:2173"],
+[data-layer="756:8886"],[data-layer="775:2173"],
 [data-layer="769:1301"],[data-layer="769:1300"] {
   scale:var(--ink-x) var(--ink-y); --text-x:1; --text-y:1;
 }

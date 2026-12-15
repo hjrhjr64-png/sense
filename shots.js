@@ -50,15 +50,38 @@
     studio.draw({parts:clip,cx,cy,unit,az:az+(extra.yaw||0),el:el+(extra.pitch||0),
                  focus:[x,y,z],jaw:Math.max(0,jaw),frame,...extra});
   }
-  function lens(t){
-    const q=ease(progress(t,0,.50));
-    const {sx,sy,scale}=L,[hx,hy,hu]=L.mobile?L.hero:[967,570,11.6],unit=hu*scale;
-    // A pill covers the entire screen only when its straight middle span
-    // clears both side edges and the glass is taller than the viewport.
-    const zoomLimit=Math.max(10.6,(1082*sy)/(10.54*unit),(1922*sx)/((26.87-10.54)*unit));
-    const zoom=Math.exp(Math.log(zoomLimit)*q);
-    const cx=mix(hx,960,q),cy=mix(hy-11.3*unit/sy,540,q);
-    return {zoom,cx,cy,bodyY:cy+11.3*unit/sy*zoom,w:26.87*unit/sx*zoom,h:10.54*unit/sy*zoom};
+  // 02 / 05–11. The first six poses use the same perspective lens and
+  // framing as the Blender renders. Finish at the shared orthographic pose.
+  const opening={
+    az:[-38,-35,-29,-21,-12,-5,0], el:[-6,-5.5,-4.6,-3.3,-1.9,-.8,0],
+    zoom:[1953,1872,1698,1478,1258,1110,front[2]*78],
+    x:[960.5,945,948,950,949,949,960], y:[917.5,874,794,696,604,555,540],
+    inverse:[105,110,118,136,175,235].map(lens=>36/(lens*78)).concat(0)
+  };
+  function openingPose(t){
+    const u=progress(t,.12,.365), q=ease(u);
+    const unit=L.mobile?mix(L.hero[2],Math.min(L.w*.70/36,L.h*.59/52)/L.scale,q):sample(u,opening.zoom)/78;
+    const x=L.mobile?960:sample(u,opening.x);
+    const y=L.mobile?mix(L.hero[1],540,q):540+(sample(u,opening.y)-540)*L.scale/L.sy;
+    return [sample(u,opening.az),sample(u,opening.el),unit,x,y,0,1.8*(1-q),0,0,0];
+  }
+  const cover=document.querySelector('.hero-cover');
+  const poster=cover.querySelector('img');
+  const frontStill=document.querySelector('.hero-front');
+  const backup=document.querySelector('.front-backup');
+  function place(object,pose,size){
+    const k=L.mobile?L.scale:1;
+    const {style}=object;
+    style.width=size*k+'px';style.height='auto';
+    style.left=pose[3]/19.2+'%';style.top=pose[4]/10.8+'%';
+  }
+  function frameHero(){
+    const pose=openingPose(0);
+    for(const img of document.querySelectorAll('.signal-product'))place(img,pose,78*pose[2]);
+    const end=openingPose(1);
+    place(backup,end,end[2]*1088/11.6);
+    place(frontStill,end,end[2]*1088/11.6);
+    return pose;
   }
   function dock(t,phase,scissor){
     let h=145;
@@ -197,31 +220,45 @@
     // WebGL framebuffer every frame while the studio is off screen.
     if(a==='spatial-audio'||a==='voice-control'||a==='bone-conduction'||
        a==='entrance'||(a.startsWith('dialogue-')&&!(a==='dialogue-8'&&t))||
-       (a==='hero'&&t>=.51)||(!t&&(a==='city'||a==='open-ear'||a==='faq'))||a==='footer'){
+       (a==='hero'&&t>=.635)||(!t&&(a==='city'||a==='open-ear'||a==='faq'))||a==='footer'){
       if(sc.visibility!=='hidden'){
         sc.visibility='hidden';
         studio.canvas.dataset.drawCalls=studio.canvas.dataset.triangles='0';
       }
       return;
     }
+    if(a==='hero'){
+      const live=studio.has('clip') || studio.has('shell');
+      const blend=live?Math.max(ease(progress(t,.02,.12)),clamp(Math.hypot(dragAngle,dragPitch)/5)):0;
+      cover.style.opacity=String(1-blend);
+      if(!live || frontStill.style.opacity){
+        const pose=openingPose(live?0:t);
+        place(poster,pose,78*pose[2]);
+        place(frontStill,pose,pose[2]*1088/11.6);
+        const turn=ease(progress(t,.15,.365));
+        poster.style.opacity=live?'':String(1-turn);
+        frontStill.style.opacity=live?'':String(turn);
+      }
+    }
     if(!studio.begin())return;
     if((a==='demo'||a==='faq')&&!studio.has('dock')){studio.end();return;}
     if(a==='hero'){
-      const l=lens(t),manual=1-ease(progress(t,0,.075));
-      body([dragAngle*manual,dragPitch*manual,(L.mobile?L.hero[2]:hero[2])*l.zoom,l.cx,l.bodyY,0,0,0,0,0]);
+      sc.zIndex='0';
+      const u=progress(t,.12,.365),manual=1-ease(u),pose=openingPose(t);
+      const inverse=sample(u,opening.inverse);
+      body(pose,{yaw:dragAngle*manual,pitch:dragPitch*manual,distance:inverse>1/24000?1/inverse:0});
     }else if(tracks[a]){
       let q=ease(t);
       if(a==='city'){
-        q=ease(progress(t,.285,.89));sc.opacity=String(ease(progress(t,.235,.32)));
-        sc.clipPath=window.SenseShapes.cityExit(t);
+        q=ease(progress(t,.45,.89));
       }
       if(a==='infrared'){
         sc.opacity=String(1-ease(progress(t,.40,.50)));
       }
       const manual=1-ease(progress(t,0,.50));
-      if(a==='main-button')q=ease(progress(t,.06,.81));
-      if(a==='voice-button')q=ease(progress(t,.035,.83));
-      if(a==='spring-clip')q=ease(progress(t,.045,.845));
+      if(a==='main-button')q=ease(progress(t,.14,.81));
+      if(a==='voice-button')q=ease(progress(t,.14,.83));
+      if(a==='spring-clip')q=ease(progress(t,.14,.845));
       const pose=spline(tracks[a],q);
       if(a==='usb-c'){
         const pull=ease(progress(t,0,.30)),land=ease(progress(t,.52,.89));
@@ -250,7 +287,7 @@
         const landing=[...L.hero];
         let start=close,end=close,u=q;
         if(a==='city')start=middle;
-        if(a==='voice-button'){end=open;u=ease(progress(t,0,.62));}
+        if(a==='voice-button'){end=open;u=ease(progress(t,.14,.62));}
         if(a==='spring-clip'){start=open;end=port;}
         if(a==='usb-c'){
           start=port;end=optical;
@@ -264,7 +301,7 @@
         if(a==='city'||a==='main-button'||a==='voice-button'||a==='spring-clip'||a==='usb-c'){
           // Keep the rear jaw out of the side-button macro crops.
           const side=a==='city'?ease(progress(t,.7,.89)):a==='main-button'?1:
-            a==='voice-button'?1-ease(progress(t,0,.24)):0;
+            a==='voice-button'?1-ease(progress(t,.14,.31)):0;
           const frame=side*(1-ease(Math.min(1,Math.abs(dragAngle*manual)/15)));
           if(frame)sc.clipPath='inset(0 '+(Math.max(0,50-5.06*pose[2]*scale/w*100)*frame)+'% 0 0)';
           if(veil>0){
@@ -274,13 +311,10 @@
         }
       }
       if(a==='city'){
-        // Keep a positive dolly speed through the mask handoff. Ease to
-        // zero only at the button, in logarithmic camera scale.
-        const first=L.mobile?Math.min(L.w*.70/36,L.h*.59/52)/L.scale:front[2];
+        // A single locked front pose until the entire forecast has gone.
+        const first=openingPose(1)[2];
         const last=L.mobile?L.h*(L.phone?.744:.76)/L.scale/14.8:poses['main-button'][2];
-        const v=Math.min(1,(t-.255)/.635);
-        const zoom=v*(.82+v*(1.36-1.18*v));
-        pose[2]=first*Math.pow(last/first,zoom);
+        pose[2]=first*Math.pow(last/first,q);
       }
       body(pose,{yaw:dragAngle*manual,pitch:dragPitch*manual});
     }else if(a==='dialogue-8'&&t){
@@ -358,5 +392,5 @@
   window.addEventListener('pointercancel',release);
   window.addEventListener('blur',release);
   stage.addEventListener('lostpointercapture',release);
-  window.SenseShots={selectKit,paint,lens,kitShift,sample,demoSlide};
+  window.SenseShots={selectKit,paint,frameHero,kitShift,sample,demoSlide};
 })();

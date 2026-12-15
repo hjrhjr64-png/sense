@@ -25,10 +25,16 @@
     const sample=window.SenseShots.sample;
     const compact=fold>=.68;
     if(!compact||header.inert)isOpen=false;
-    const width=sample(fold,[1024,902,675,396,239,155]);
+    const {sx,scale}=window.SenseLayout;
+    const width=sample(fold,[1816*sx/scale,1100,675,396,239,155]);
+    const ink=sample(fold,[16,16,146,255,255,255]);
+    nav.style.backgroundColor='rgba(16,17,16,'+Math.min(1,fold*2)+')';
+    for(const text of nav.querySelectorAll('[data-name="Brand / SENSE"] p, [data-name="Links / Center"] p')){
+      text.style.color='rgb('+ink+','+ink+','+ink+')';
+    }
     const height=sample(fold,[60,58.88,56.8,54.24,52.8,52]);
     nav.style.width=width+'px';nav.style.height=height+'px';
-    brand.style.top=(height-48)/2+'px';brand.style.left=(6-10*fold)+'px';
+    brand.style.top=(height-48)/2+'px';brand.style.left=(-17+13*fold)+'px';
     links.style.left=(width-492)/2+'px';links.style.top=(height-44)/2+'px';
     links.style.opacity=String(sample(fold,[1,.45,0,0,0,0]));
     links.inert=fold>.32;demo.inert=fold>.30;
@@ -36,7 +42,7 @@
     demo.style.top=(height-44)/2-2*(1-fold)+'px';
     demo.style.height=(48-4*fold)+'px';
     demo.style.width=sample(fold,[175,175,114.737,67.579,44,44])+'px';
-    demo.style.right=(6-2*fold)+'px';demo.style.left='auto';
+    demo.style.right=(4*fold)+'px';demo.style.left='auto';
     demo.firstElementChild.style.opacity=String(sample(fold,[1,.85,0,0,0,0]));
     toggle.hidden=!compact;panel.inert=!isOpen;
     panel.setAttribute('aria-hidden',String(!isOpen));
@@ -106,7 +112,7 @@
     const trigger=e.target.closest(action);
     if(trigger?.matches(':focus-visible'))roll(trigger);
   });
-  window.SenseNavigation={fold,close,prepareLabels(root){
+  window.SenseNavigation={fold,close,resize:()=>update(lastFold),prepareLabels(root){
     root.querySelectorAll(action).forEach(prepare);
   },dock(){
     if(header.parentElement!==stage){stage.append(header);header.classList.add('floating-header');}

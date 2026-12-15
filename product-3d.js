@@ -166,6 +166,7 @@
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1,1,1,-1,.1,2400);
   camera.up.set(0,0,1);
+  const closeUp = camera.clone();
   const products = new Map(), actors = new Map(), coverMaterials = new Set();
   let renderer, tracks, jawPivot, physicalWidth, physicalHeight, currentFrame = -1;
   let calls = 0, triangles = 0, primeClip = false;
@@ -601,7 +602,7 @@
   }
   // The slot center follows the layout grid. Millimetres project isotropically,
   // even when the desktop window has a different aspect ratio than the Figma frame.
-  function draw({parts,cx,cy,unit,az=0,el=0,focus=[0,0,0],frame=0,jaw=0,scissor,roll=0}){
+  function draw({parts,cx,cy,unit,az=0,el=0,focus=[0,0,0],frame=0,jaw=0,scissor,roll=0,distance=0}){
     if(!renderer||canvas.hidden)return false;
     const sealed=(frame<12||frame>=156)&&shellReady;
     if(!products.has(parts[0][0]) && !(sealed&&parts[0][0]==='clip'))return false;
@@ -618,13 +619,26 @@
     const limit=scissor||[0,0,1920,1080];
     renderer.setScissor(limit[0]*sx,(1080-limit[1]-limit[3])*sy,limit[2]*sx,limit[3]*sy);
     renderer.setScissorTest(true);renderer.clearDepth();
-    camera.left=-cx*sx/scale;camera.right=(1920-cx)*sx/scale;
-    camera.top=cy*sy/scale;camera.bottom=-(1080-cy)*sy/scale;
+    const view=distance?closeUp:camera;
+    const left=-cx*sx/scale, right=(1920-cx)*sx/scale;
+    const top=cy*sy/scale, bottom=-(1080-cy)*sy/scale;
+    if(distance){
+      // Off-axis frustum keeps the perspective render registered to the
+      // authored crop while still allowing unrestricted drag and rotation.
+      // Keep the entire clip in the depth range as perspective flattens.
+      view.near=distance-100;view.far=distance+100;
+      const k=view.near/distance;
+      view.projectionMatrix.makePerspective(left*k,right*k,top*k,bottom*k,view.near,view.far);
+      view.projectionMatrixInverse.copy(view.projectionMatrix).invert();
+    }else{
+      Object.assign(camera,{left,right,top,bottom});
+      camera.updateProjectionMatrix();
+    }
     const a=az*Math.PI/180,e=el*Math.PI/180;
     target.fromArray(focus);
-    camera.position.set(Math.sin(a)*Math.cos(e),-Math.cos(a)*Math.cos(e),Math.sin(e)).multiplyScalar(720).add(target);
-    camera.lookAt(target);camera.rotateZ(roll*Math.PI/180);camera.updateProjectionMatrix();
-    renderer.render(scene,camera);
+    view.position.set(Math.sin(a)*Math.cos(e),-Math.cos(a)*Math.cos(e),Math.sin(e)).multiplyScalar(distance||720).add(target);
+    view.lookAt(target);view.rotateZ(roll*Math.PI/180);
+    renderer.render(scene,view);
     calls=renderer.info.render.calls;triangles=renderer.info.render.triangles;
     return true;
   }
