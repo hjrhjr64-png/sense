@@ -67,7 +67,34 @@
   }
   const cover=document.querySelector('.hero-cover');
   const poster=cover.querySelector('img');
-  const frontStill=document.querySelector('.hero-front');
+  const preview=cover.querySelector('canvas');
+  let strip;
+  // Direct entry and no WebGL. Each cell is the same 3D camera pass as body().
+  function primeTurn(){
+    if(strip || studio.has('shell') || studio.has('clip'))return;
+    strip=new Image();
+    strip.onload=()=>window.dispatchEvent(new Event('sense-model'));
+    strip.src='assets/clip-turn.webp';
+  }
+  function previewTurn(t){
+    const pose=openingPose(t);
+    place(poster,pose,78*pose[2]);
+    if(t>.02 && !strip)primeTurn();
+    if(!strip?.naturalWidth || t<=.02){preview.style.opacity='';return;}
+    const context=preview.getContext('2d');
+    const index=35*progress(t,.12,.365),i=Math.floor(index);
+    const {width:w,height:h}=preview;
+    const frame=k=>context.drawImage(strip,k%6*w,Math.floor(k/6)*h,w,h,0,0,w,h);
+    context.globalAlpha=1;
+    frame(i);
+    if(index>i){
+      context.globalAlpha=index-i;
+      frame(i+1);
+    }
+    // A 352 × 512 center crop of each 672 × 672 render.
+    place(preview,pose,78*pose[2]*w/672);
+    preview.style.opacity=String(ease(progress(t,.02,.12)));
+  }
   const backup=document.querySelector('.front-backup');
   function place(object,pose,size){
     const k=L.mobile?L.scale:1;
@@ -80,7 +107,6 @@
     for(const img of document.querySelectorAll('.signal-product'))place(img,pose,78*pose[2]);
     const end=openingPose(1);
     place(backup,end,end[2]*1088/11.6);
-    place(frontStill,end,end[2]*1088/11.6);
     return pose;
   }
   function dock(t,phase,scissor){
@@ -231,13 +257,12 @@
       const live=studio.has('clip') || studio.has('shell');
       const blend=live?Math.max(ease(progress(t,.02,.12)),clamp(Math.hypot(dragAngle,dragPitch)/5)):0;
       cover.style.opacity=String(1-blend);
-      if(!live || frontStill.style.opacity){
-        const pose=openingPose(live?0:t);
-        place(poster,pose,78*pose[2]);
-        place(frontStill,pose,pose[2]*1088/11.6);
-        const turn=ease(progress(t,.15,.365));
-        poster.style.opacity=live?'':String(1-turn);
-        frontStill.style.opacity=live?'':String(turn);
+      if(!live)previewTurn(t);
+      else if(strip){
+        preview.style.opacity='';
+        const start=openingPose(0);
+        place(poster,start,78*start[2]);
+        strip=null;
       }
     }
     if(!studio.begin())return;
@@ -392,5 +417,5 @@
   window.addEventListener('pointercancel',release);
   window.addEventListener('blur',release);
   stage.addEventListener('lostpointercapture',release);
-  window.SenseShots={selectKit,paint,frameHero,kitShift,sample,demoSlide};
+  window.SenseShots={selectKit,paint,frameHero,kitShift,sample,demoSlide,primeTurn};
 })();

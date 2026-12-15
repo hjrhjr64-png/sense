@@ -435,9 +435,14 @@
   tileFilm.addEventListener('error',drawCityTiles);
   walkFilm.addEventListener('playing',()=>walkFilm.classList.add('playing'));
   walkFilm.addEventListener('error',()=>walkFilm.classList.remove('playing'));
-  // Let the first paint, fonts and scanner take priority over the street film.
+  // Reserve the two posters before either film can occupy the connection.
   function bufferWalk(){
-    if(reduced.matches || walkFilm.hasAttribute('src'))return;
+    if(walkFilm.hasAttribute('src'))return;
+    for(const still of [tilePoster,street.querySelector('img')]){
+      still.fetchPriority='high';
+      still.loading='eager';
+    }
+    if(reduced.matches)return;
     walkFilm.preload='auto';
     walkFilm.src=walkFilm.dataset.loop;
   }
@@ -1123,7 +1128,6 @@
     }
     if(!streetPrimed && ms>3200){
       streetPrimed=true;
-      street.querySelector('img').loading='eager';
       bufferWalk();
     }
     const ink=introCounter.querySelector('.copy-line');
@@ -1167,7 +1171,10 @@
     schedule();
   }
   function finishIntro(){
-    if(!location.hash || location.hash==='#hero')bufferWalk();
+    if(!location.hash || location.hash==='#hero'){
+      if(!reduced.matches)shots.primeTurn();
+      bufferWalk();
+    }
     intro=false;drawSignal=null;cloud.width=cloud.height=0;
     window.SenseNavigation.dock();document.documentElement.style.overflow='';schedule();
   }
@@ -1242,7 +1249,13 @@
     if(historyURL!==location.href)go(location.hash.slice(1)||'hero',true);
     historyURL='';
   });
-  window.addEventListener('pageshow',()=>{if(location.hash)go(location.hash.slice(1));else if(scrollY>2)finishIntro();schedule();});
+  window.addEventListener('pageshow',event=>{
+    // A slow first load can finish after the visitor has left #hero.
+    if(!event.persisted && location.hash==='#hero' && scrollY>2)return;
+    if(location.hash)go(location.hash.slice(1));
+    else if(intro && scrollY>2)finishIntro();
+    schedule();
+  });
   window.addEventListener('scroll',schedule,{passive:true});
   // A scrollbar drag bypasses wheel and touch. Finish the partial slide
   // after release, except when opening an explicit scan-frame link.
