@@ -74,7 +74,7 @@
     if(strip || studio.has('shell') || studio.has('clip'))return;
     strip=new Image();
     strip.onload=()=>window.dispatchEvent(new Event('sense-model'));
-    strip.src='assets/clip-turn.webp?v=sense-satin1';
+    strip.src='assets/clip-turn.webp?v=sense-metal2';
   }
   function previewTurn(t){
     const pose=openingPose(t);
