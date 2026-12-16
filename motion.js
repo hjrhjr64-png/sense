@@ -19,7 +19,7 @@
     ['voice-button',.38,1.16], ['spring-clip',.42,1.57], ['usb-c',.42,2.32],
     ['camera',.32,.82], ['depth',.32,.82], ['infrared',.055,3.36],
     ['entrance',.06,.68], ['dialogue-1',.055,.16], ['dialogue-2',.34,.16],
-    ['dialogue-4',.09,.12], ['dialogue-5',.41,.15], ['dialogue-8',.135,.69],
+    ['dialogue-4',.09,.12], ['dialogue-5',.41,.15], ['dialogue-8',.035,.79],
     ['sound-map',.10,1.98], ['spatial-audio',.47,.74], ['voice-control',.47,.74],
     ['bone-conduction',.47,.74], ['open-ear',.055,1.10], ['fits',.075,1.24],
     // Spend a short stretch of scroll at each finished pose. Keep the
@@ -307,7 +307,7 @@
   // pointer and message share a playhead, including on the way back.
   const scans=[...dialogue.querySelectorAll('.scanner')];
   const tags=[...dialogue.querySelectorAll('.tag')];
-  const dialogueStops=['entrance','dialogue-2','dialogue-4','dialogue-5','dialogue-8','sound-map'].map(anchor);
+  const dialogueStops=['entrance','dialogue-2','dialogue-4','dialogue-5','dialogue-8'].map(anchor);
   const [,askDoor,foundDoor,askNumber,foundNumber]=dialogueStops;
   // Double only the sweep. The frame, pointer, pauses and reply keep their
   // original durations. Map linked poses back to the longer slide as well.
@@ -532,6 +532,7 @@
   function prepareContours(){
     if(contoursRequested)return;
     contoursRequested=true;
+    if(!reduced.matches)irPreview.src='assets/bike-ir-preview.webp';
     fetch('assets/entrance-contours.svg').then(r=>r.text()).then(svg=>{
       contours=[...svg.matchAll(/M([\d.]+) ([\d.]+)H/g)].map(([,x,y])=>[+x,+y]);
       if(contours.length){
@@ -547,27 +548,105 @@
     }).catch(()=>{}); // The original still is also the offline fallback.
   }
 
+  // Read the same cover crop that is visible on the page. A cell of the
+  // breakup mask and its departing point always use the same release time.
+  const irImage=byId('infrared').querySelector('.optic-view');
+  const irPreview=new Image();
+  let field=null;
+  function prepareField(){
+    if(reduced.matches || !layout.optics || field?.crop===layout.optics)return;
+    const source=irImage.complete&&irImage.naturalWidth?irImage:irPreview;
+    if(!source.naturalWidth)return;
+    const {w,h,optics:crop}=layout;
+    const canvas=document.createElement('canvas');
+    const cols=canvas.width=clamp(Math.round(w/2.7),240,720);
+    const rows=canvas.height=clamp(Math.round(h/2.7),165,405);
+    const c=canvas.getContext('2d',{willReadFrequently:true});
+    const ax=cols/w,ay=rows/h;
+    c.drawImage(source,crop.x*ax,crop.y*ay,crop.width*ax,crop.height*ay);
+    let frame;
+    try{frame=c.getImageData(0,0,cols,rows);}
+    catch{return;} // Local file origins may disallow reading image pixels.
+    const pixels=frame.data, count=cols*rows;
+    const release=new Float32Array(count),weight=new Float32Array(count);
+    let total=0,photoWeight=0,noise=7143;
+    const paperWeight=crop.photoH<h?9:22;
+    for(let i=0;i<count;i++){
+      const x=(i%cols+.5)/cols,y=(Math.floor(i/cols)+.5)/rows;
+      const panel=x*w>=crop.cardX && x*w<w-crop.gap && y*h>=crop.cardY && y*h<h-crop.gap;
+      // Bright edges supply the photograph's particles. The white panel
+      // breaks into its own sparse, neutral grains, including the 3D layer.
+      const red=pixels[4*i];
+      const light=y*h<crop.photoH?Math.max(0,red-36)*(.35+red/200):0;
+      if(!panel)photoWeight+=light;
+      total+=panel?paperWeight:light;
+      weight[i]=total;
+      noise=(Math.imul(noise,1664525)+1013904223)>>>0;
+      const ripple=.012*Math.sin(13*y+6*x)+.008*Math.cos(23*x-9*y);
+      release[i]=.023+.085*(1-x)+.02*(1-y)+ripple+.062*(noise/4294967296);
+      pixels[4*i]=16;pixels[4*i+1]=17;pixels[4*i+2]=16;
+    }
+    if(!photoWeight)return;
+    let cell=0;
+    for(let i=0;i<samples.length;i++){
+      const d=samples[i],mark=total*(i+.1+.8*d.depth)/samples.length;
+      while(cell<count-1&&weight[cell]<mark)cell++;
+      const x=(cell%cols+.5)/cols,y=(Math.floor(cell/cols)+.5)/rows;
+      d.x=x*1920;d.y=y*1080;d.start=release[cell];
+      d.paper=x*w>=crop.cardX && x*w<w-crop.gap && y*h>=crop.cardY && y*h<h-crop.gap;
+    }
+    field={crop,canvas,c,frame,release};
+    schedule();
+  }
+  irPreview.addEventListener('load',prepareField);
+  irImage.addEventListener('load',prepareField);
+  function breakFrame(t){
+    if(t>=.21){
+      ctx.fillStyle='#101110';
+      ctx.fillRect(0,0,1920,1080);
+      return;
+    }
+    const {canvas,c,frame,release}=field;
+    // Binary coverage, not an opacity ramp. Untouched pixels stay at full contrast.
+    for(let i=0;i<release.length;i++)frame.data[i*4+3]=t>=release[i]?255:0;
+    c.putImageData(frame,0,0);
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(canvas,0,0,1920,1080);
+  }
+  const ember=['#ff590f','#ff7028','#ff8542','#ff995c','#ffae79','#ffc094','#ffd1ae','#ffe0c8','#fff0e4','#fff'];
   function scanDoor(context,t){
-    context.fillStyle='#fff';
-    const fade=smooth(between(t,0,.58));
-    let index=0;
     const {mobile,sx:ax,sy:ay,doorScale,doorX,doorY}=layout;
-    const k=mobile?layout.hero[2]/11.6:1;
-    for(const d of samples){
+    const k=mobile?Math.max(1,layout.hero[2]/11.6):1;
+    const leaving=t<.58;
+    for(let i=0;i<samples.length;i++){
+      const d=samples[i];
+      if(leaving && t<d.start)continue;
       const a=d.phase+t*(12+6*d.depth);
       let px=d.sx+d.drift*Math.cos(a),py=d.sy+d.drift*Math.sin(a);
-      let opacity=fade;
-      const point=contours[index++],gather=smooth(between(t,.685+d.lag,.94+d.lag*.51));
-      if(point){
+      let size=d.size*k,alpha=d.alpha*(.87+.09*Math.sin(2*a)),colour='#fff';
+      if(leaving){
+        // Let the dotted silhouette read before releasing it into the cloud.
+        const free=d.paper?d.start+.055:.205+d.lag*.6;
+        const flight=smooth(between(t,free,.465+d.lag));
+        const curl=flight*(1-flight)*d.drift*11;
+        px=mix(d.x,px,flight)+Math.sin(a)*curl;
+        py=mix(d.y,py,flight)+Math.cos(a)*curl;
+        const cool=smooth(between(t,free,.425+d.lag));
+        if(!d.paper)colour=ember[Math.round(9*cool)];
+        const grain=d.paper||mobile?3.2:4.15;
+        size=mix((grain+1.6*d.depth)*k,size,cool);
+        alpha=mix(.96,alpha,cool);
+        px-=size*inkX*(1-flight)/2;py-=size*inkY*(1-flight)/2;
+      }else if(t>.685){
+        const point=contours[i],gather=smooth(between(t,.685+d.lag,.94+d.lag*.51));
         const dx=mobile?(doorX+point[0]*doorScale)/ax:1886.52+(point[0]-1886.52)*1.09/inkY;
         const dy=mobile?(doorY+point[1]*doorScale)/ay:540+(point[1]-540)*1.09/inkX;
         const curl=gather*(1-gather)*d.drift*6;
         px=mix(px,dx,gather)+Math.cos(a*1.6)*curl;
         py=mix(py,dy,gather)+Math.sin(a*1.3)*curl;
-      }else opacity*=1-gather;
-      if(mobile)opacity*=1-.53*gather;
-      context.globalAlpha=Math.min(1,opacity*(d.alpha*(.87+.09*Math.sin(2*a))));
-      const size=d.size*(mobile?Math.max(1,k):1);
+        if(mobile)alpha*=1-.53*gather;
+      }
+      context.fillStyle=colour;context.globalAlpha=alpha;
       context.fillRect(px,py,size*inkX,size*inkY);
     }
     context.globalAlpha=1;
@@ -575,8 +654,8 @@
   let scattering=false;
   function scatter(t) {
     if(t<=0 || reduced.matches)return;
-
     scattering=true;
+    if(t<1)breakFrame(t);
     scanDoor(ctx,t);
   }
   function transition(a,b,t){
@@ -654,13 +733,22 @@
       return;
     }
     if(a.id==='infrared'){
-      // A single veil composites the HTML and the WebGL layer together.
-      paint(plate,'z-index',5);
-      paint(plate,'background-color','rgb(16 17 16 / '+smooth(between(t,0,.58))+')');
-      // Fade to the static SVG if the point field could not be decoded.
-      paint(b,'opacity',smooth(between(t,.745,.972)));
-      if(!contours.length)paint(plate,'opacity',1-smooth(between(t,.745,.972)));
-      if(contours.length)scatter(t);
+      if(!field || field.crop!==layout.optics)prepareField();
+      if(contours.length && field?.crop===layout.optics){
+        paint(plate,'z-index',5);
+        paint(b,'visibility','hidden');
+        scatter(t);
+      }else{
+        // Static fallback for unavailable SVG or cross-origin bitmap reads.
+        const still=contours.length?plate:b;
+        paint(still,'z-index',5);
+        paint(still,'clip-path','inset(0 0 0 '+(100-100*p)+'%)');
+        if(contours.length){
+          paint(b,'visibility','hidden');
+          paint(plate,'background-color','#101110');
+          scatter(1);
+        }
+      }
       return;
     }
     if(b===dialogue){
@@ -790,8 +878,12 @@
     if(spin&&!assembling && (!showDemo || a.id==='demo'||t>.99))schedule();
   }
   const ir=sceneMap.get('infrared');
-  const storyStart=at('entrance'),storyEnd=at('sound-map')+sceneMap.get('sound-map').hold;
-  const inStory=y=>y>=storyStart-1.5/height && y<=storyEnd+1.5/height;
+  const storyStart=at('entrance');
+  const inStory=y=>y>=storyStart-1.5/height && y<=foundNumber+1.5/height;
+  const inPan=(y,dir)=>dir>0
+    ? y>=foundNumber-1.5/height && y<at('sound-map')-1.5/height
+    : y>foundNumber+1.5/height && y<=at('sound-map')+sceneMap.get('sound-map').hold;
+  const panTo=y=>scrollTo(0,clamp(y,foundNumber,anchor('sound-map'))*height);
   const portraits=['spatial-audio','voice-control','bone-conduction','open-ear'];
   let ride=null,wheelStep=null,lastNative=0,headerHidden=false,returning=false;
   function glide(to,ms,mask=false,from=scrollY/height){
@@ -837,14 +929,14 @@
   }
   // Keep the original scroll length. Each gesture plays one interval,
   // independent of the distance travelled by a wheel or finger.
-  const storySpans=[1520,scanDuration(2680),800,scanDuration(2420),800].map((ms,i)=>{
+  const storySpans=[1520,scanDuration(2680),800,scanDuration(2420)].map((ms,i)=>{
     const left=dialogueStops[i],right=dialogueStops[i+1];
     return {story:true,ms,left,right,edge:left,back:left,forward:right,
-      low:i===0?storyStart:left,high:right===dialogueStops.at(-1)?storyEnd:right};
+      low:i===0?storyStart:left,high:right};
   });
   const spans=[
     cardSpan('usb-c',1620,.13),cardSpan('camera',930),cardSpan('depth',930),
-    cardSpan('infrared',1120,0,.58),...storySpans,cardSpan('sound-map',810,.62),
+    cardSpan('infrared',1480,0,.58),...storySpans,cardSpan('sound-map',810,.62),
     ...portraits.slice(0,-1).map(id=>cardSpan(id,820))
   ];
   const reverseSpans=spans.slice().reverse();
@@ -875,6 +967,16 @@
       }
       return true;
     }
+    // The final answer and the headset are connected by a freely scrubbed pan.
+    // A long gesture may reach its far end, but must not start another step.
+    if(inPan(y,dir)){
+      const next=y+dir*distance;
+      if(next<foundNumber || next>anchor('sound-map')){
+        panTo(next);
+        return true;
+      }
+      return false;
+    }
     const lastPortrait=at('open-ear')+sceneMap.get('open-ear').hold;
     if(dir<0 && y>lastPortrait+eps && y<=at('fits') && y-distance<=lastPortrait){
       glide(anchor('open-ear'),540,false,displayed);
@@ -904,6 +1006,10 @@
     if(intro||navigating||e.ctrlKey||document.querySelector('dialog[open]'))return;
     const y=scrollY/height,sideways=Math.abs(e.deltaX)>Math.abs(e.deltaY);
     const story=inStory(y);
+    if(sideways && !ride && inPan(y,Math.sign(e.deltaX))){
+      const dx=e.deltaX*(e.deltaMode===1?32:e.deltaMode===2?height:1);
+      e.preventDefault();panTo(y+dx/height);return;
+    }
     if(sideways && !story){
       const lo=at('open-ear'),hi=at('fits');
       if(!ride && y>=lo-.001 && y<=hi+.08){
@@ -944,6 +1050,11 @@
     // Tablet WebKit does not always provide native keyboard scrolling.
     // Apply just the requested distance, never jump to the next pose.
     const y=scrollY/height;
+    if(d && !ride && inPan(y,d)){
+      e.preventDefault();
+      panTo(y+d*(e.key.startsWith('Arrow')?40/height:.85));
+      return;
+    }
     if(d && layout.compact && !ride && y>=at('fits') && y<at('kits')+sceneMap.get('kits').hold){
       e.preventDefault();
       scrollBy(0,d*(e.key.startsWith('Arrow')?40:.85*height));
@@ -966,12 +1077,15 @@
     const sideways=Math.abs(dx)>Math.abs(dy);
     const distance=sideways?dx:dy;
     if(inStory(swipe.start) && (ride?.span?.story || (distance>0
-      ? swipe.start<at('sound-map') : swipe.start>dialogueStops[0]+1.5/height))){
+      ? swipe.start<foundNumber-1.5/height : swipe.start>dialogueStops[0]+1.5/height))){
       e.preventDefault();
       if(Math.abs(distance)>=12)swipe.handled=stepInput(Math.sign(distance),Math.abs(distance)/height,false);
       return;
     }
     if(sideways){
+      if(!ride && inPan(swipe.start,Math.sign(dx))){
+        e.preventDefault();panTo(swipe.start+dx/height);return;
+      }
       // A horizontal drag on either 3D band belongs to its rotation control.
       if(swipe.start>=at('fits') && swipe.start<at('dock'))return;
       const lo=at('open-ear'),hi=at('fits');
@@ -993,8 +1107,10 @@
         swipe.handled=true;
         return;
       }
-      const floor=swipe.start>storyEnd?anchor('sound-map'):0;
-      scrollTo(0,clamp(swipe.start+dy/height,floor,anchor('spatial-audio'))*height);
+      const floor=swipe.start>anchor('sound-map')+1.5/height?anchor('sound-map'):
+        swipe.start>=foundNumber-1.5/height?foundNumber:0;
+      const ceiling=swipe.start<at('sound-map')?anchor('sound-map'):anchor('spatial-audio');
+      scrollTo(0,clamp(swipe.start+dy/height,floor,ceiling)*height);
       return;
     }
     // The horizontal panels keep their swipe gestures outside the dock.

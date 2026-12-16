@@ -439,19 +439,24 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 }
 .inset-badge .copy:not(:only-child) { position:absolute; left:39px; }
 .inset-badge .copy + .copy { left:175px; }
-.inset-badge:has(.copy + .copy)::before {
+.inset-badge:has(.copy + .copy)::before,
+.inset-badge:has(.copy + .copy)::after {
   content:""; position:absolute; left:var(--dot-x); width:9px; height:9px; border-radius:50%; background:white;
 }
+.inset-badge::after { translate:var(--jump); opacity:0; }
 #voice-control .photo-inset { --dot-x:146px; --jump:-125px; }
 #voice-control .inset-badge .copy + .copy { left:164px; }
 @media (prefers-reduced-motion:no-preference) {
-  /* A single discrete switch drives both the state marker and the photograph. */
-  @keyframes inset-switch { 0% { opacity:0; } 50%,100% { opacity:1; } }
-  @keyframes inset-marker { 0% { translate:0; } 50%,100% { translate:var(--jump); } }
-  .entered .inset-photo img + img, .entered .inset-badge::before {
-    animation:inset-switch 3.6s steps(1,end) .85s infinite;
+  /* Hold each pose, then blend for 576 ms. The base photo stays opaque. */
+  @keyframes inset-switch {
+    0%,34%,100% { opacity:var(--first,0); }
+    50%,84% { opacity:var(--second,1); }
   }
-  .entered .inset-badge::before { animation-name:inset-marker; }
+  .entered .inset-photo img + img,
+  .entered .inset-badge::before, .entered .inset-badge::after {
+    animation:inset-switch 3.6s ease-in-out .85s infinite;
+  }
+  .entered .inset-badge::before { --first:1; --second:0; }
 }
 @media (aspect-ratio > 28/25) and (max-height:750px) {
   .photo-inset {

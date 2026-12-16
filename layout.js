@@ -47,6 +47,10 @@
     // Keep the centre of the frame on the bicycle as object-fit crops horizontally.
     const extra=photoW-w;
     const crop=extra?Math.min(1,Math.max(0,(photoW*.3585-(stacked?w:cardX)*.5)/extra)):0;
+    // The IR point cloud must sample the same pixels as object-fit:cover.
+    const photoHeight=photoW*9/16;
+    layout.optics={x:-extra*crop,y:(photoH-photoHeight)*(stacked?1:.87),
+      width:photoW,height:photoHeight,cardX,cardY,gap,photoH};
     stage.style.setProperty('--bike-x',100*crop+'%');
     stage.style.setProperty('--detail-wide',Math.max(scale,Math.min(w*.205/284,.6)));
     const detail=Math.min(.85,w*.44/284,h*.174/318);
