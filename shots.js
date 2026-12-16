@@ -14,19 +14,13 @@
     'main-button':[90,0,1170/14.8,1230,540,18,0,7,0,0],
     'voice-button':[90,0,76,1228,542,18,0,-6,0,0],
     'spring-clip':[100,0,1180/68,1230,540,0,6,0,18,0],
-    'usb-c':[360,-38,1340/46,1257,660,0,0,-22,0,0],
-    camera:[348,-54,1148/79,538,559,0,-10,4,0,60],
-    depth:[348,-54,1148/79,538,559,0,-10,4,0,84],
-    infrared:[348,-54,1148/79,538,559,0,-10,4,0,108]
+    'usb-c':[360,-38,1340/46,1257,660,0,0,-22,0,0]
   };
   const tracks={
     city:[front,[26,8,14,960,557,0,2,0,0,0],[53,8,21,987,560,2,1,2,0,0],[74,4,35,1110,545,10,1,4,0,0],poses['main-button']],
     'main-button':[poses['main-button'],[90,0,77,1229,541,18,0,.5,0,0],poses['voice-button']],
     'voice-button':[poses['voice-button'],[90,0,46,1227,545,12,1,-3,0,0],[90,0,23,1228,549,3,4,0,0,0],[91,0,18,1230,540,0,6,0,0,0],[94,0,17.35,1230,540,0,6,0,6,0],poses['spring-clip']],
-    'spring-clip':[poses['spring-clip'],[133,9,16.3,1190,535,0,4,0,8,0],[178,2,16,1190,535,0,4,0,0,0],[226,-18,16,1210,560,0,3,-4,0,0],[268,-36,20,1210,580,0,3,-11,0,0],[321,-39,26,1245,620,0,1,-18,0,0],poses['usb-c']],
-    'usb-c':[poses['usb-c'],[360,-12,14.4,951,540,0,0,0,0,12],poses.camera],
-    camera:[poses.camera,poses.depth],depth:[poses.depth,poses.infrared],
-    infrared:[poses.infrared,[352,-34,14,750,530,0,-4,1,0,130],[360,0,11.6,967,570,0,0,0,0,168]]
+    'spring-clip':[poses['spring-clip'],[133,9,16.3,1190,535,0,4,0,8,0],[178,2,16,1190,535,0,4,0,0,0],[226,-18,16,1210,560,0,3,-4,0,0],[268,-36,20,1210,580,0,3,-11,0,0],[321,-39,26,1245,620,0,1,-18,0,0],poses['usb-c']]
   };
   function spline(stops,t){
     const u=clamp(t)*(stops.length-1),i=Math.min(stops.length-2,Math.floor(u)),f=u-i;
@@ -49,6 +43,48 @@
     const [az,el,unit,cx,cy,x,y,z,jaw,frame]=p;
     studio.draw({parts:clip,cx,cy,unit,az:az+(extra.yaw||0),el:el+(extra.pitch||0),
                  focus:[x,y,z],jaw:Math.max(0,jaw),frame,...extra});
+  }
+  function lensBox(){
+    if(!L.lens){
+      const art=document.querySelector('.optics.is-visible .lens-art');
+      const {x,y,width,height}=art.getBoundingClientRect();
+      L.lens={x:x+width/2,y:y+height/2,k:Math.min(width/372,height/566)};
+    }
+    return L.lens;
+  }
+  // Focus the actual lens stack in the card, compensating for its unequal
+  // extents as each of the three optical assemblies rises out of the case.
+  function lensPose(frame){
+    const {x,y,k}=lensBox();
+    const u=(frame-60)/48;
+    return [378,-48,sample(u,[7.51,7.408,7.15])*k/L.scale,
+      (x+sample(u,[6.8,-21.8,-21])*k)/L.sx,(y+sample(u,[-15.5,-7.4,.9])*k)/L.sy,
+      0,-10,4,0,frame];
+  }
+  function portPose(){
+    if(!L.mobile)return poses['usb-c'];
+    const macro=L.h*(L.phone?.744:.76)/L.scale;
+    return [360,-38,Math.min(Math.max(L.w*1.13/36,L.h*.017)/L.scale,macro/36.8),960,466,0,0,-22,0,0];
+  }
+  function optics(a,t,manual){
+    if(a==='usb-c'){
+      const from=portPose();
+      if(!t){body(from,{yaw:dragAngle,pitch:dragPitch});return;}
+      const to=lensPose(60);
+      const u=progress(t,0,.62),open=ease(progress(t,.62,.94));
+      const pull=sample(u,[0,.18,.38,.55,.72,.865,.96,1]);
+      const land=sample(u,[0,0,.035,.15,.38,.65,.90,1]);
+      const turn=sample(u,[0,0,.11,.28,.5,.72,.89,1]);
+      const pose=from.map((v,i)=>mix(v,to[i],pull));
+      pose[0]=mix(from[0],to[0],turn);pose[1]=mix(from[1],to[1],turn);
+      pose[3]=mix(from[3],to[3],land);
+      pose[4]=mix(from[4],to[4],sample(u,[0,.04,.12,.21,.37,.62,.86,1]));
+      pose[9]=5*turn+55*open;
+      body(pose,{roll:2*turn,yaw:dragAngle*manual,pitch:dragPitch*manual});
+      return;
+    }
+    const frame=a==='infrared'?108:(a==='camera'?60:84)+24*ease(t);
+    body(lensPose(frame),{roll:2,yaw:dragAngle*manual,pitch:dragPitch*manual});
   }
   // 02 / 05–11. The first six poses use the same perspective lens and
   // framing as the Blender renders. Finish at the shared orthographic pose.
@@ -245,7 +281,7 @@
     // The mask passes between photographs only. Do not clear a full
     // WebGL framebuffer every frame while the studio is off screen.
     if(a==='spatial-audio'||a==='voice-control'||a==='bone-conduction'||
-       a==='entrance'||(a.startsWith('dialogue-')&&!(a==='dialogue-8'&&t))||
+       a==='entrance'||(a==='infrared'&&t>=.58)||(a.startsWith('dialogue-')&&!(a==='dialogue-8'&&t))||
        (a==='hero'&&t>=.635)||(!t&&(a==='city'||a==='open-ear'||a==='faq'))||a==='footer'){
       if(sc.visibility!=='hidden'){
         sc.visibility='hidden';
@@ -270,58 +306,30 @@
       const u=progress(t,.12,.365),manual=1-ease(u),pose=openingPose(t);
       const inverse=sample(u,opening.inverse);
       body(pose,{yaw:dragAngle*manual,pitch:dragPitch*manual,distance:inverse>1/24000?1/inverse:0});
+    }else if(a==='usb-c'||a==='camera'||a==='depth'||a==='infrared'){
+      optics(a,t,1-ease(progress(t,0,.5)));
     }else if(tracks[a]){
       let q=ease(t);
       if(a==='city'){
         q=ease(progress(t,.45,.89));
-      }
-      if(a==='infrared'){
-        sc.opacity=String(1-ease(progress(t,.40,.50)));
       }
       const manual=1-ease(progress(t,0,.50));
       if(a==='main-button')q=ease(progress(t,.14,.81));
       if(a==='voice-button')q=ease(progress(t,.14,.83));
       if(a==='spring-clip')q=ease(progress(t,.14,.845));
       const pose=spline(tracks[a],q);
-      if(a==='usb-c'){
-        const pull=ease(progress(t,0,.30)),land=ease(progress(t,.52,.89));
-        const [start,middle,end]=tracks[a];
-        for(let i=1;i<9;i++)pose[i]=mix(mix(start[i],middle[i],pull),end[i],land);
-        // Full azimuth orbit plus the -12° registration of the optical close-up.
-        pose[0]=360+360*ease(progress(t,.10,.86))-12*land;
-        // Front cover hidden at the back. Frame 36 starts the real lens track.
-        pose[9]=36*ease(progress(t,.395,.57))+24*ease(progress(t,.76,.99));
-      }
-      if(a==='infrared'){
-        const pull=ease(progress(t,0,.225)),turn=ease(progress(t,.045,.42));
-        for(let i=1;i<9;i++)pose[i]=mix(poses.infrared[i],hero[i],pull);
-        // Return the extended lens first. Close the front plate while
-        // the back faces the viewer, then finish the turn on the front.
-        pose[0]=348+372*turn;
-        pose[1]+=9*Math.sin(Math.PI*turn);
-        pose[9]=108+22*ease(progress(t,0,.096))+38*ease(progress(t,.201,.276));
-      }
       if(L.mobile){
         const {phone,h,w,scale,sy}=L;
         const macro=h*(phone?.744:.76)/scale;
         const close=[960,405,macro/14.8],open=[925,422,macro/62];
-        const port=[960,466,Math.min(Math.max(w*1.13/36,h*.017)/scale,macro/36.8)],optical=[960,L.camera[1],L.camera[2]*poses.camera[2]];
+        const port=portPose(),usb=[port[3],port[4],port[2]];
         const middle=[960,540,Math.min(w*.70/36,h*.59/52)/scale];
-        const landing=[...L.hero];
         let start=close,end=close,u=q;
         if(a==='city')start=middle;
         if(a==='voice-button'){end=open;u=ease(progress(t,.14,.62));}
-        if(a==='spring-clip'){start=open;end=port;}
-        if(a==='usb-c'){
-          start=port;end=optical;
-          const pull=ease(progress(t,0,.30));u=ease(progress(t,.52,.89));
-          start=start.map((v,i)=>mix(v,middle[i],pull));
-        }
-        if(a==='camera'||a==='depth')start=end=optical;
-        // The outgoing mobile card must clear the centre before the model drops.
-        if(a==='infrared'){start=optical;end=landing;u=ease(progress(t,.12,.25));}
+        if(a==='spring-clip'){start=open;end=usb;}
         pose[3]=mix(start[0],end[0],u);pose[4]=mix(start[1],end[1],u);pose[2]=mix(start[2],end[2],u);
-        if(a==='city'||a==='main-button'||a==='voice-button'||a==='spring-clip'||a==='usb-c'){
+        if(a==='city'||a==='main-button'||a==='voice-button'||a==='spring-clip'){
           // Keep the rear jaw out of the side-button macro crops.
           const side=a==='city'?ease(progress(t,.7,.89)):a==='main-button'?1:
             a==='voice-button'?1-ease(progress(t,.14,.31)):0;

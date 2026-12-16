@@ -57,11 +57,24 @@
     }
     changed.clear();
   }
+  const frameCopy='.optics,#spatial-audio,#voice-control,#bone-conduction,#open-ear';
   function size() {
     height = viewport.clientHeight || innerHeight;
     previousPosition=-1;
     const wasDesktop=layout.compact===false;
     layout.resize(viewport.clientWidth,height);
+    // Re-measure visible lines after breakpoint or orientation changes.
+    for(const scene of stage.querySelectorAll(frameCopy)){
+      if(!scene.dataset.prepared)continue;
+      for(const rows of scene.querySelectorAll('.copy-rows')){
+        typeObserver.unobserve(rows);
+        rows.parentElement.textContent=rows.textContent;
+      }
+      delete scene.dataset.prepared;
+      delete scene.dataset.timed;
+      scene.resumeAt=tracks.get(scene)?.time;
+      tracks.delete(scene);
+    }
     if(wasDesktop && layout.compact){
       // Release desktop line breaks once. Keep the first mask and its
       // animation playhead so rotation does not replay the entrance.
@@ -136,14 +149,14 @@
       const style = getComputedStyle(p);
       const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
       const lines = [];
-      if (!layout.compact && p.offsetHeight > lineHeight * 1.5 && p.firstChild?.nodeType === 3 && style.whiteSpace !== 'nowrap') {
+      if ((!layout.compact || scene.matches(frameCopy)) && p.offsetHeight > lineHeight * 1.5 && p.firstChild?.nodeType === 3 && style.whiteSpace !== 'nowrap') {
         const text = p.firstChild, range = document.createRange();
         let top = -Infinity, line = '';
         for (const match of content.matchAll(/\S+\s*/g)) {
           range.setStart(text, match.index);
           range.setEnd(text, match.index + match[0].trimEnd().length);
           const y = range.getBoundingClientRect().top;
-          if (y - top > lineHeight * scale * .55 && line) { lines.push(line.trimEnd()); line = ''; }
+          if (y - top > lineHeight * (layout.mobile || scene.matches('.optics') ? 1 : scale) * .55 && line) { lines.push(line.trimEnd()); line = ''; }
           line += match[0];
           top = y;
         }
@@ -170,7 +183,7 @@
   // Entry is a scroll threshold, but the animation runs to completion on its own.
   const entrances={
     'main-button':.89,'voice-button':.84,'spring-clip':.86,'usb-c':.87,
-    camera:.61,depth:.20,infrared:.20,'sound-map':.76,
+    camera:.86,depth:.18,infrared:.18,'sound-map':.76,
     'spatial-audio':.96,'voice-control':.96,'bone-conduction':.96,'open-ear':.96,
     fits:.86,dock:.81,alignment:.94,charging:.86,kits:.88
   };
@@ -179,11 +192,11 @@
     if(!scene.dataset.timed){
       scene.dataset.timed='true';
       let delay=scene.querySelector('.hardware-copy')?160:0;
-      const optics=!!scene.querySelector('.optic-body');
+      const optics=scene.classList.contains('optics');
       for(const row of scene.querySelectorAll('.copy-line')){
         const label=row.closest('.copy');
         const fixed=label.style.top==='41px' && scene.id!=='city' && !optics;
-        if(row.closest('.dock-progress,.stereo') || (fixed && scene.id!=='kits' && !row.closest('[data-name^="Посадка /"]')))continue;
+        if(row.closest('.dock-progress') || (fixed && scene.id!=='kits' && !row.closest('[data-name^="Посадка /"]')))continue;
         let start=delay;
         if(scene.id==='kits'){
           start=fixed?465:520;
@@ -195,10 +208,9 @@
         }
         if(scene.id==='fits')start=label.getAttribute('role')==='heading'?40:315;
         if(optics){
-          // The index and spectrum label travel with the card. They share
-          // the title's mask timing, even after an orientation change.
-          start=label.matches('.optic-note')?125:label.closest('.optic-body')&&!label.matches('[role=heading]')?65:0;
+          start=label.closest('.lens-head')?0:label.matches('h2')?100:delay-54;
         }
+        if(row.closest('.inset-badge'))start=935;
         row.classList.add('rise-in');
         row.style.setProperty('--delay',start+'ms');
         delay+=88;
@@ -215,13 +227,21 @@
         add(scene,0,320,(el,q)=>{track.veil=q;});
       }
       const power=!!scene.querySelector('.dock-details');
-      const duration=power?280:scene.querySelector('.optic-body')?360:scene.id==='kits'?390:590;
+      const duration=power?280:scene.matches('.optics')?300:scene.matches(frameCopy)?385:scene.id==='kits'?390:590;
       for(const row of scene.querySelectorAll('.rise-in')){
         add(row,parseFloat(row.style.getPropertyValue('--delay')),duration,(el,q)=>{
           el.style.transform='translateY('+130*(1-q)+'%)';
         });
       }
-      for(const node of scene.querySelectorAll('.stereo'))add(node,640,420,(el,q)=>el.style.opacity=q);
+      const detail=scene.querySelector('.photo-inset');
+      if(detail){
+        add(detail.querySelector('.inset-photo'),525,315,(el,q)=>{
+          el.style.clipPath='circle('+50*q+'% at center)';
+        });
+        add(detail.querySelector('.inset-badge'),850,240,(el,q)=>{
+          el.style.clipPath='inset(0 '+50*(1-q)+'% round 40px)';
+        });
+      }
       scene.querySelectorAll('.leader').forEach((el,i)=>{
         const start=power?35+i*100:parseFloat(el.style.getPropertyValue('--delay'))+i*680;
         add(el,start,power?305:1000,leader);
@@ -235,7 +255,8 @@
           add(card.querySelector('[data-name="Разделение характеристик"]'),start+190,240,(n,q)=>n.style.scale='1 '+q);
         }
       }
-      track={keys,end:Math.max(1,...keys.map(k=>k.start+k.duration)),time:0};
+      track={keys,end:Math.max(1,...keys.map(k=>k.start+k.duration)),time:scene.resumeAt||0};
+      delete scene.resumeAt;
       tracks.set(scene,track);
     }
     const entering=ready && !lastVisible.has(scene);
@@ -333,9 +354,7 @@
       tag.querySelector('span').style.transform='translateY('+7*(1-smooth(between(cue,.7,1)))+'px)';
     });
   }
-  for(const wave of document.querySelectorAll('.wave,.channel')){
-    const group=wave.matches('.channel')?document.createElement('span'):wave;
-    if(group!==wave){group.className='waveform';wave.append(group);}
+  for(const group of document.querySelectorAll('.wave')){
     for(const [i,h] of [5,13,24,17,7].entries()){
       const bar=document.createElement('i');
       bar.style.height=h+'px';bar.style.animationDelay=(-.126*i)+'s';group.append(bar);
@@ -350,7 +369,7 @@
       n.style.left=parseFloat(n.style.left)-52+'px';n.style.top=parseFloat(n.style.top)-748+'px';
       column.append(n);
     }
-    group.append(column);
+    group.insertBefore(column,group.querySelector('.photo-inset'));
   }
 
   const plate=document.createElement('canvas');
@@ -396,7 +415,7 @@
     const fit=x*r<=half*y ? y/r : (x*x+y*y)/(Math.sqrt(x*x*r*r+k*y*y)+x*half);
     const z=fit*smooth(between(t,start,end));
     // Even on an immediate reversal no unmasked headline can leak through.
-    paint(scene.querySelector('[data-name^="Посадка /"]'),'opacity',smooth(between(t,end,1)));
+    if(t<end)paint(scene.querySelector('[data-name^="Посадка /"]'),'visibility','hidden');
     paint(scene,'clip-path',roundedWindow(cx,cy,641*z*inkX,342*z*inkY,0,r*z*inkX,r*z*inkY));
   }
   window.SenseShapes={demo:demoMask};
@@ -494,10 +513,9 @@
   let seed=341941;
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   for(let i=0;i<packed.length;i+=6){
-    const x=758+(packed[i]+256*packed[i+1])/16, y=268+(packed[i+2]+256*packed[i+3])/16;
     const sx=random()*2016-48, sy=random()*1134-27;
-    samples.push({x,y,sx,sy,size:packed[i+4]/16,alpha:packed[i+5]/255,
-      birth:random()*.415,flight:.021+random()*.041,lag:random()*.105,phase:random()*6.283,
+    samples.push({sx,sy,size:packed[i+4]/16,alpha:packed[i+5]/255,
+      lag:random()*.105,phase:random()*6.283,
       drift:6+random()*15,depth:random()});
   }
   // Use the approved scanner SVG as a set of destinations, not a second cloud.
@@ -523,31 +541,24 @@
 
   function scanDoor(context,t){
     context.fillStyle='#fff';
-    const fade=smooth(between(t,.395,.5));
+    const fade=smooth(between(t,0,.58));
     let index=0;
     const {mobile,sx:ax,sy:ay,doorScale,doorX,doorY}=layout;
-    const [centerX,centerY,unit]=mobile?layout.hero:[967,570,11.6];
-    // Register every point directly to the same camera as the hero.
-    const k=unit/11.6;
+    const k=mobile?layout.hero[2]/11.6:1;
     for(const d of samples){
       const a=d.phase+t*(12+6*d.depth);
-      const x=centerX+(d.x-967)*inkX*k,y=centerY+(d.y-570)*inkY*k;
-      const sx=d.sx+d.drift*Math.cos(a);
-      const sy=d.sy+d.drift*Math.sin(a);
-      const u=1-smooth(between(t,.465+d.lag,.65+d.lag));
-      const twist=u*(1-u)*d.drift*5;
-      let px=mix(sx,x,u)+twist*Math.cos(a),py=mix(sy,y,u)+twist*Math.sin(a);
+      let px=d.sx+d.drift*Math.cos(a),py=d.sy+d.drift*Math.sin(a);
       let opacity=fade;
       const point=contours[index++],gather=smooth(between(t,.685+d.lag,.94+d.lag*.51));
       if(point){
-        const dx=mobile?(doorX+point[0]*doorScale)/ax:1440+(point[0]-1440)/inkY;
-        const dy=mobile?(doorY+point[1]*doorScale)/ay:540+(point[1]-540)/inkX;
+        const dx=mobile?(doorX+point[0]*doorScale)/ax:1886.52+(point[0]-1886.52)*1.09/inkY;
+        const dy=mobile?(doorY+point[1]*doorScale)/ay:540+(point[1]-540)*1.09/inkX;
         const curl=gather*(1-gather)*d.drift*6;
         px=mix(px,dx,gather)+Math.cos(a*1.6)*curl;
         py=mix(py,dy,gather)+Math.sin(a*1.3)*curl;
       }else opacity*=1-gather;
       if(mobile)opacity*=1-.53*gather;
-      context.globalAlpha=Math.min(1,opacity*(d.alpha*(.87+.09*Math.sin(2*a)*(1-u))));
+      context.globalAlpha=Math.min(1,opacity*(d.alpha*(.87+.09*Math.sin(2*a))));
       const size=d.size*(mobile?Math.max(1,k):1);
       context.fillRect(px,py,size*inkX,size*inkY);
     }
@@ -555,7 +566,7 @@
   }
   let scattering=false;
   function scatter(t) {
-    if(t<.395 || reduced.matches)return;
+    if(t<=0 || reduced.matches)return;
 
     scattering=true;
     scanDoor(ctx,t);
@@ -611,34 +622,37 @@
       }
       return;
     }
-    if(['usb-c','camera','depth','infrared'].includes(a.id)){
-      const first=a.id==='usb-c',last=a.id==='infrared';
-      const progress=first?between(t,.54,1):last?between(t,0,.25):t;
-      const q=smooth(progress);
-      // Stack the original and the incoming card edge to edge, including the photograph.
-      for(const scene of [a,b]){
-        if((scene===b&&last)||(scene===a&&first))continue;
-        const incoming=scene===b;
-        if(incoming)paint(scene,'background-color','transparent');
-        for(const n of scene.children){
-          if(n.hasAttribute('data-poster'))continue;
-          if(n.style.left==='52px'){
-            if(!incoming)paint(n,'opacity',1-smooth(between(progress,0,.45)));
-            else paint(n,'opacity',smooth(between(progress,.45,.85)));
-          }else if(last){
-            // Carry the entire IR card off the right edge, including its captions.
-            translate(n,(layout.mobile?1920:800)*q,0);
-          }else if(layout.mobile&&!first){
-            translate(n,1920*((incoming?1:0)-q),0);
-          }else translate(n,0,1080*((incoming?1:0)-q));
-        }
+    if(a.id==='usb-c'){
+      // The photograph is fixed. The previous paper surface becomes the card.
+      const land=smooth(between(t,.17,.62));
+      paint(b.querySelector('.optic-field'),'--land',land);
+      paint(b.querySelector('.lens-art'),'opacity',smooth(between(t,.60,.78)));
+      paint(b.querySelector('.optic-field'),'--rim',smooth(between(t,.46,.62)));
+      paint(a,'z-index',3);
+      paint(a,'background-color','transparent');
+      for(const line of a.querySelectorAll('.copy-mask'))paint(line,'clip-path','inset(0 -.1em '+smooth(between(t,0,.15))*100+'% -.1em)');
+      for(const child of a.children)if(!child.closest('.copy')&&!child.querySelector('.copy-mask'))paint(child,'opacity',1-smooth(between(t,0,.25)));
+      return;
+    }
+    if(a.id==='camera'||a.id==='depth'){
+      // Wipe only the spectrum. Keep the dividing rules and the camera still.
+      paint(b,'background-color','transparent');
+      paint(b.querySelector('.optic-view'),'clip-path','inset(0 '+(100-100*p)+'% 0 0)');
+      if(t<.18){
+        paint(b.querySelector('.optic-field'),'visibility','hidden');
+        paint(b.querySelector('.lens-card'),'visibility','hidden');
+        for(const row of a.querySelectorAll('.copy-mask'))paint(row,'clip-path','inset(0 -.1em '+100*smooth(t/.18)+'% -.1em)');
       }
-      if(first)for(const n of a.children)paint(n,'opacity',1-smooth(between(t,0,.14)));
-      if(last){
-        const dark=smooth(between(t,.40,.49));
-        paint(a,'background-color','rgb('+mix(250,16,dark)+' '+mix(249,17,dark)+' '+mix(245,16,dark)+')');
-        paint(b,'opacity',smooth(between(t,.745,.972)));scatter(t);
-      }
+      return;
+    }
+    if(a.id==='infrared'){
+      // A single veil composites the HTML and the WebGL layer together.
+      paint(plate,'z-index',5);
+      paint(plate,'background-color','rgb(16 17 16 / '+smooth(between(t,0,.58))+')');
+      // Fade to the static SVG if the point field could not be decoded.
+      paint(b,'opacity',smooth(between(t,.745,.972)));
+      if(!contours.length)paint(plate,'opacity',1-smooth(between(t,.745,.972)));
+      if(contours.length)scatter(t);
       return;
     }
     if(b===dialogue){
@@ -657,9 +671,8 @@
       return;
     }
     if(['voice-control','bone-conduction','open-ear'].includes(b.id)){
-      // The matching corner labels stay at full contrast on both sides.
       const out=1-smooth(between(t,.015,.345));
-      for(const node of a.querySelectorAll('.portrait-copy,.photo-details,.stereo')){
+      for(const node of a.querySelectorAll('.portrait-copy,.photo-inset')){
         paint(node,'opacity',out);
       }
       portrait(b,t,0,.955);return;
@@ -822,8 +835,8 @@
       low:i===0?storyStart:left,high:right===dialogueStops.at(-1)?storyEnd:right};
   });
   const spans=[
-    cardSpan('usb-c',800,.54),cardSpan('camera',760),cardSpan('depth',760),
-    cardSpan('infrared',760,0,.25),...storySpans,cardSpan('sound-map',810,.62),
+    cardSpan('usb-c',1180,.17),cardSpan('camera',930),cardSpan('depth',930),
+    cardSpan('infrared',1120,0,.58),...storySpans,cardSpan('sound-map',810,.62),
     ...portraits.slice(0,-1).map(id=>cardSpan(id,820))
   ];
   const reverseSpans=spans.slice().reverse();
@@ -961,7 +974,7 @@
       }
     }
     // Keep free scrubbing on both sides, stopping at the first whole frame.
-    if(!sideways && dy>0 && swipe.start>=ir.start+ir.hold+ir.travel*.25 && swipe.start<storyStart){
+    if(!sideways && dy>0 && swipe.start>=ir.start+ir.hold+ir.travel*.58 && swipe.start<storyStart){
       e.preventDefault();
       scrollTo(0,Math.min(dialogueStops[0],swipe.start+dy/height)*height);
       return;
@@ -1084,7 +1097,7 @@
       transition(a.node,b.node,t);
     }
     if(a.id==='entrance'&&!reduced.matches){
-      scatter(1);
+      if(contours.length)scatter(1);
       paint(plate,'opacity',1-smooth(between(t,.07,.87)));
     }
     if(visible.has(dialogue))conversation(position);
@@ -1115,13 +1128,16 @@
   const introCounter=layer(loader,'634:12835'), metal=loader.querySelector('.signal-product');
   const captions=[layer(loader,'655:13108'),...loader.querySelectorAll(':scope > .copy')];
   let heroDirty=true,heroPose,drawSignal,streetPrimed=false,labels;
-  // Keep the signal, counter and hero reveal on the same storyboard clock.
-  const introPlaybackRate=2;
+  // Only the scan and counter run at 2×. At 100% the hero takes over
+  // at 1×, including the crossfade, waves, type and navigation.
+  const loaderRate=2, loaderEnd=12000;
   function playIntro(now){
     if(!introStart)introStart=now;
-    const ms=Math.max(0,now-introStart)*introPlaybackRate;
+    const elapsed=Math.max(0,now-introStart);
+    const afterLoad=elapsed-loaderEnd/loaderRate;
+    const ms=afterLoad<0 ? elapsed*loaderRate : loaderEnd+afterLoad;
     const q=(start,end)=>smooth(between(ms,start,end));
-    if(heroDirty || ms>=12000){
+    if(heroDirty || ms>=loaderEnd){
       resetVisible();show(hero,1,false);show(loader,5,false);prepareCopy(hero);prepareCopy(loader);
       if(heroDirty){
         shots.paint('hero',null,0);
@@ -1135,12 +1151,12 @@
     const ink=introCounter.querySelector('.copy-line');
     const value=String(Math.min(100,Math.floor(ms/120))).padStart(3,'0');
     if(ink.textContent!==value)ink.textContent=value;
-    if(ms<=12000)drawSignal?.(ms,layout,heroPose);
+    if(ms<=loaderEnd)drawSignal?.(ms,layout,heroPose);
     // Keep the metal exactly registered from the final dots to the paper.
     cloud.style.opacity=String(1-q(9960,12000));
     metal.style.opacity=String(q(9960,12000));
     const offset=115*(1-q(0,290)-q(12000,12300));
-    if(ms>=12000 || !loader.dataset.open){
+    if(ms>=loaderEnd || !loader.dataset.open){
       for(const label of captions){
         const line=label.querySelector('.copy-line');
         line.style.transform='translateY('+offset+'%)';
@@ -1149,7 +1165,7 @@
       marker.style.transform='translateY('+offset*1.8+'%)';
       if(ms>=290)loader.dataset.open='true';
     }
-    if(ms>=12000){
+    if(ms>=loaderEnd){
       paint(loader,'opacity',1-q(12000,12600));
       const width=100*(1-q(12580,13260));
       const [left,right]=hero.querySelectorAll('.hero-wave img');

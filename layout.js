@@ -23,6 +23,36 @@
       item.style.setProperty('--label-y',ey+(ey>y?16:-16)+'px');
     });
   }
+  // Keep the whole bicycle outside the card, including both wheels.
+  // The lens viewport is shared by the fallback render and the 3D projection.
+  function optics(w,h,scale){
+    const stacked=w/h<=1.46, narrow=w/h<=.62;
+    const gap=Math.min(w*.037,h*.037037);
+    const photoH=stacked?Math.min(h*(narrow?.51:.63),w*.87):h;
+    // Both wheels fit between 9.8% and 61.9% of each source photograph.
+    const photoW=Math.max(w,photoH*16/9);
+    const room=w-gap-.526*photoW-.068*h;
+    const cardW=stacked?w-2*gap:Math.min(w*.33,room,Math.max(444*scale,Math.min(310,h*.63)));
+    const cardX=w-cardW-gap,cardY=stacked?photoH-gap:gap;
+    const unit=stacked?Math.min(1.16,w/665):Math.min(cardW/444,scale);
+    const pad=stacked?Math.min(32,cardW*.055):cardW*36/444;
+    const body=stacked?Math.min(21,Math.max(14,Math.min(h*.019,w*.031))):Math.max(13,21*unit);
+    const mono=stacked?Math.min(16,Math.max(11,body*.78)):Math.max(10,16*unit);
+    const title=stacked?Math.min(36,body*1.72):Math.max(20,38*unit);
+    for(const [name,value] of Object.entries({
+      'screen-w':w,'screen-h':h,'card-gap':gap,'card-x':cardX,'card-y':cardY,
+      'card-pad':pad,'photo-h':photoH,'lens-body':body,'lens-title':title,'lens-mono':mono
+    }))variable(name,value);
+    // Keep the centre of the frame on the bicycle as object-fit crops horizontally.
+    const extra=photoW-w;
+    const crop=extra?Math.min(1,Math.max(0,(photoW*.3585-(stacked?w:cardX)*.5)/extra)):0;
+    stage.style.setProperty('--bike-x',100*crop+'%');
+    stage.style.setProperty('--detail-wide',Math.max(scale,Math.min(w*.205/284,.6)));
+    const detail=Math.min(.85,w*.44/284,h*.174/318);
+    stage.style.setProperty('--detail-scale',detail);
+    variable('detail-h',detail*304);
+    layout.lens=null;
+  }
   function resize(w,h){
     const mobile=w/h<=1.12, phone=w<600;
     const mode=mobile?(phone?'phone':'tablet'):'';
@@ -40,6 +70,7 @@
     }
     const sx=w/1920,sy=h/1080,scale=Math.min(sx,sy);
     Object.assign(layout,{mobile,phone,w,h,sx,sy,scale});
+    optics(w,h,scale);
     if(!mobile){
       for(const [node,values] of original)for(const [name,value] of values){
         if(value==null)node.removeAttribute(name);else node.setAttribute(name,value);
@@ -60,7 +91,6 @@
     const soundY=h*pick(.448,.458);
     const bandSize=Math.min(w*pick(.9,.607),h*pick(.416,.455));
     const bandY=h*pick(.194,.209);
-    const opticSize=Math.min(h*pick(.38,.385),w*.86);
     const demoH=h*pick(.2891,.3457);
     const doorTop=h*pick(.08294,.07617);
     const doorH=h*pick(.43507,.5168),doorScale=Math.max(doorH/1080,w/1920);
@@ -73,10 +103,9 @@
     Object.assign(layout,{u,unit,gap,doorX,doorY,doorScale,doorH,doorTop,demoH,
       hero:pose(heroY,heroH/52),dock:pose(dockY,dockSize/1030),
       sound:pose(soundY,soundSize/1180),band:pose(bandY,bandSize/790),
-      camera:pose(h*pick(.219,.205),opticSize/1148),
       kits:[0,1,2].map(i=>slot(kitX,kitY(i),Math.min(pick(167,300)*u,i===1?pick(132,237)*u:Infinity)/(i===1?435:560)))
     });
-    for(const [key,value] of Object.entries({heroH,heroY,dockSize,dockY,soundSize,soundY,bandSize,bandY,opticSize,demoH,doorX,doorY,doorH,doorTop}))variable(key,value);
+    for(const [key,value] of Object.entries({heroH,heroY,dockSize,dockY,soundSize,soundY,bandSize,bandY,demoH,doorX,doorY,doorH,doorTop}))variable(key,value);
     stage.style.setProperty('--door-s',doorScale);
     // Keep the address under the sign, inset from the edge on narrow crops.
     const tagRight=Math.min(w-gap,doorX+1568*doorScale+pick(69.5,81));
@@ -107,8 +136,6 @@
         // Measured centre and width of the contact pad in the source portrait.
         layout.pad={x:x+pw*f*.525,y:(top+ph*.495)*f,width:pw*f*.0395};
       }
-      if(id==='bone-conduction')leaders(id,[[x+pw*f*.54,(top+ph*.506)*f,right,h*.51]],w,h);
-      if(id==='open-ear')leaders(id,[[x+pw*f*.466,(top+ph*.503)*f,gap*1.35,h*pick(.547,.51)]],w,h);
     }
   }
 })();

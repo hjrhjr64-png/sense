@@ -22,9 +22,9 @@
   .stage .portrait-copy > :first-child { font-size:var(--mono) !important; line-height:1.36 !important; }
   .stage [style*="Geist"] { font-size:var(--mono) !important; line-height:1.36 !important; }
   .stage :is(.hardware-copy > :first-child,.portrait-copy > :first-child,.dock-progress p,#kits [data-select-kit] > p,#demo [type=submit] p,#faq [data-name="Contact us"] p) { font-size:var(--label) !important; }
-  .stage :is(.stereo p,.kit-details [style*="Geist"],#demo [data-kit] p) { font-size:var(--small) !important; }
-  .stage :is([data-poster],.stereo,.dock-details,.photo-details,.projection,.kit-details,.faq-list,.form-content,.portrait-copy,.optic-body,[data-layer="655:13108"]),#faq a,#footer a,#footer [data-name$="· ссылки"] { scale:none; }
-  .stage :is(.hardware-tip,.optic-note,[data-name="SENSE / Site header"] > .copy,[data-layer="634:13058"]) { display:none !important; }
+  .stage :is(.kit-details [style*="Geist"],#demo [data-kit] p) { font-size:var(--small) !important; }
+  .stage :is([data-poster],.dock-details,.photo-details,.projection,.kit-details,.faq-list,.form-content,.portrait-copy,[data-layer="655:13108"]),#faq a,#footer a,#footer [data-name$="· ссылки"] { scale:none; }
+  .stage :is(.hardware-tip,[data-name="SENSE / Site header"] > .copy,[data-layer="634:13058"]) { display:none !important; }
   .stage :is(#fits,#demo,#voice-button,#spring-clip,#usb-c,.inspect-clip) { touch-action:pan-y pinch-zoom; }
   [data-name="SENSE / Site header"] { top:var(--menu) !important; height:44px !important; z-index:12; }
   [data-name="Navigation"] { width:130px !important; height:44px !important; transform:translate(-50%,-50%) !important; }
@@ -77,20 +77,6 @@
   .pose-poster { left:0 !important; top:0 !important; width:100%; height:74%; overflow:hidden; mask-image:linear-gradient(black 80%,transparent); }
   .pose-poster img { left:0 !important; top:0 !important; width:100% !important; height:100% !important; object-fit:cover !important; }
   #spring-clip .pose-poster img { object-fit:contain !important; }
-  :is(#camera,#depth,#infrared) [data-name=Панель] { left:0 !important; top:var(--opt) !important; width:100% !important; height:calc(100% - var(--opt)) !important; }
-  :is(#camera,#depth,#infrared) [data-poster] { left:50% !important; top:calc(var(--opt)/2) !important; transform:translate(-50%,-50%); width:var(--opticSize) !important; height:var(--opticSize) !important; }
-  .optic-body { left:var(--op); top:var(--opt); width:calc(100% - 2*var(--op)); height:calc(100% - var(--opt)); }
-  .optic-body > div { top:16.78% !important; width:100% !important; height:59.82% !important; }
-  .optic-body > div > div { width:100% !important; height:100% !important; }
-  .optic-body [role=heading] { top:9% !important; transform:translateY(-50%); left:calc(86 * var(--u)) !important; width:auto !important; font-size:36px !important; line-height:1.09 !important; letter-spacing:-.04em !important; }
-  .optic-body > p:last-child { top:80% !important; width:100% !important; font-size:var(--body) !important; line-height:1.31 !important; letter-spacing:-.01em !important; }
-  .optic-body::after { content:''; position:absolute; bottom:5%; left:0; height:4px; width:calc((100% - 16px)/3); background:var(--accent);  }
-  .optic-body::before { content:''; position:absolute; bottom:5%; left:0; height:4px; width:100%; background:linear-gradient(90deg,#777 0 calc(33.33% - 5px),transparent 0 calc(33.33% + 3px),#777 0 calc(66.67% - 3px),transparent 0 calc(66.67% + 5px),#777 0); }
-  #depth .optic-body::after { left:calc(33.333% + 3px); }
-  #infrared .optic-body::after { left:auto; right:0; }
-  :is(#camera,#depth,#infrared) > p:nth-of-type(1) { left:var(--op) !important; top:calc(var(--opt) + 5.34%) !important; transform:translateY(-50%) !important; margin:0 !important; font-size:44px !important; line-height:1.08 !important; letter-spacing:-.04em !important; width:auto !important; }
-  :is(#camera,#depth,#infrared) > p:nth-of-type(2) { left:auto !important; right:var(--op); top:calc(var(--opt) + 5.34%) !important; transform:translateY(-50%) !important; width:auto !important; }
-  :is(#camera,#depth,#infrared) > p:nth-of-type(3) { left:var(--g) !important; top:var(--g) !important; width:auto !important; }
   #entrance .door-key,#entrance > [data-name],#dialogue-1 [data-layer="712:591"],#dialogue-1 .photo-details {
     display:block !important; position:absolute; inset:auto; top:var(--doorY) !important; left:var(--doorX) !important;
     width:1920px !important; height:1080px !important; transform-origin:0 0; scale:var(--door-s);
@@ -126,11 +112,6 @@
   .hardware-copy > :first-child { margin-bottom:calc(15 * var(--u)); }
   .hardware-copy > [role=heading] { font-size:32px !important; margin-bottom:calc(14 * var(--u)); }
   .hardware-copy > :last-child { font-size:var(--body) !important; }
-  .optic-body > div { top:18.1% !important; height:40.27% !important; }
-  .optic-body [role=heading] { left:0 !important; top:61.57% !important; transform:none; font-size:30px !important; }
-  .optic-body > p:last-child { top:71.2% !important; font-size:var(--body) !important; }
-  :is(#camera,#depth,#infrared) > p:nth-of-type(1) { top:calc(var(--opt) + 5%) !important; font-size:48px !important; }
-  :is(#camera,#depth,#infrared) > p:nth-of-type(2) { top:calc(var(--opt) + 5%) !important; }
   /* The returning menu shares the top row with the voice status. */
   #dialogue-1.is-visible ~ .floating-header nav {
     translate:calc(50vw - 50% - var(--g)) calc(var(--doorTop)/2 - var(--menu) - 50%);
@@ -185,7 +166,6 @@
   .portrait-copy > :nth-child(2) { font-size:var(--title) !important; letter-spacing:-.04em !important; line-height:1.04 !important; }
   .stage .portrait-copy > :nth-child(2) p { line-height:inherit !important; }
   .portrait-copy > :last-child { font-size:var(--body) !important; line-height:1.32 !important; letter-spacing:-.01em !important; max-width:28em; }
-  .stage .stereo { left:auto !important; right:var(--g); top:calc(var(--cut) - 6.7%) !important; transform-origin:right top !important; }
   .stage .leader.white span,.dock-details .leader span { top:var(--label-y) !important; left:auto !important; right:var(--g); scale:none; font-size:var(--mono); line-height:1.25; translate:0 -50%; }
   #open-ear .leader.white span,#dock .leader:last-child span { left:var(--g) !important; right:auto; }
   .stage :is(.leader.white,.dock-details .leader) path { stroke-width:1; }
@@ -229,7 +209,6 @@
   :is([data-layer="780:26024"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) > p:last-child { font-size:var(--body) !important; }
   .portrait-copy { top:calc(var(--cut) + 3.8%) !important; }
   .portrait-copy > :nth-child(2) { font-size:var(--title) !important; }
-  .stage .stereo { scale:none; width:214px !important; }
   #fits > div > p:nth-of-type(3) { top:12.32% !important; font-size:28px !important; }
   #fits > div > p:nth-of-type(4) { top:77.5% !important; font-size:16px !important; }
   #kits { --start:15.4%; --row:26.896%; --detail:0%; }
@@ -398,7 +377,6 @@
 /* Shorter screens keep body copy at the same reading size. */
 @media (max-aspect-ratio:28/25) and (min-width:600px) and (max-width:740px) {
   .stage { --title:40px; }
-  .optic-body [role=heading] { font-size:28px !important; left:64px !important; }
   #city [data-layer="634:13060"] { font-size:112px !important; }
   #city [data-name="Caption mask"] { top:58% !important; }
   #footer [data-name$="· ссылки"] :is(button,a) { font-size:18px !important; }
@@ -409,9 +387,6 @@
   #city [data-name="Caption mask"] { top:54% !important; }
   .hardware-copy > [role=heading],#kits > [role=heading] { font-size:26px !important; }
   .hardware-copy > :first-child,.hardware-copy > [role=heading] { margin-bottom:8px; }
-  .optic-body [role=heading] { font-size:24px !important; }
-  .optic-body > p:last-child { top:70% !important; }
-  .optic-body::before,.optic-body::after { bottom:2%; }
   #footer [data-name$="· ссылки"] :is(button,a) { font-size:16px !important; }
   #kits .kit-details > p:first-child { font-size:18px !important; }
   #demo [data-layer="807:29284"] { grid-template-columns:52fr 126fr 98fr; }
@@ -463,7 +438,7 @@
   .hardware-tip { top:auto; bottom:50px; transform:none; transform-origin:left bottom; }
   .hardware-copy > *,.hardware-tip > * { width:100% !important; white-space:normal !important; margin:0; }
   .hardware-copy > [role=heading],#kits > [role=heading],#fits > div > p:nth-of-type(3),
-  #faq > [role=heading],.portrait-copy > :nth-child(2),.optic-body [role=heading],
+  #faq > [role=heading],.portrait-copy > :nth-child(2),
   :is([data-layer="780:26024"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) > p:first-child {
     font-size:var(--title) !important; line-height:1.06 !important; letter-spacing:-.04em !important;
   }
@@ -473,11 +448,6 @@
     width:100% !important; white-space:normal !important; font-size:var(--body) !important; line-height:1.26 !important;
   }
   .hardware-tip > :last-child { font-size:14px !important; line-height:1.25 !important; }
-  :is(#camera,#depth,#infrared) > p:first-of-type { font-size:52px !important; letter-spacing:-.04em !important; line-height:1 !important; }
-  .optic-body { top:220px; transform-origin:left top; }
-  .optic-body > p { scale:var(--model-unit); transform-origin:left top; width:36vw !important; }
-  .optic-body > p:last-child { top:calc(440px + 39px * var(--model-unit)) !important; font-size:var(--body) !important; line-height:1.25 !important; }
-  .stage .scene > .optic-note { font-size:12px; transform-origin:left bottom; }
   #dialogue-1 :is(.scanner b,.tag span),.leader.white span { scale:var(--cover-unit); font-size:12px; line-height:16px; height:24px; padding:0 6px; }
   .messages,.voice-status { scale:var(--unscale); }
   .voice-status { height:30px; font-size:12px; }
@@ -492,7 +462,6 @@
   #sound-map [data-name^="PULSE RHYTHM"] p { font-size:14px !important; }
   .portrait-copy { top:auto; bottom:52px; scale:var(--unscale); width:32vw; height:auto; display:grid; gap:10px; }
   .portrait-copy > * { position:static !important; width:100% !important; }
-  .stereo { scale:var(--unscale); }
   #fits > div > p:nth-of-type(3) { width:43vw !important; top:128px !important; }
   #fits > div > p:nth-of-type(4) { top:auto !important; bottom:45px; transform-origin:left bottom; width:44vw !important; }
   :is([data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) { width:26vw !important; top:50% !important; transform:translateY(-50%); gap:10px !important; }
@@ -537,10 +506,6 @@
   #sound-map [data-name^="PULSE RHYTHM"] p { scale:calc(1 / .72); transform-origin:left center; }
   .messages > div { padding:6px 10px; }
   .messages { gap:5px; top:18%; }
-  .optic-body { top:186px; }
-  .optic-body [role=heading] { font-size:24px !important; }
-  .optic-body > p:last-child { font-size:14px !important; top:calc(436px + 28px * var(--model-unit)) !important; }
-  .optic-note { bottom:16px; }
   #kits [data-select-kit] > p { top:70px !important; }
   #kits .kit-details > p:first-child { font-size:18px !important; }
   #kits .kit-details > p:nth-child(even) { font-size:12px !important; }
