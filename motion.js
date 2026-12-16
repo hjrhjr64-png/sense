@@ -125,7 +125,15 @@
         if(classes.contains('has-'+poster.dataset.poster))return false;
         return !classes.contains('has-shell') || !poster.classList.contains('pose-poster');
       });
-      for(const image of images)image.loading='eager';
+      for(const image of images){
+        image.loading='eager';
+        if(image.matches('.optic-view')){
+          // A resize may replace the picture source and cancel its first decode promise.
+          const ready=()=>image.parentElement.classList.add('decoded');
+          if(image.complete&&image.naturalWidth)ready();
+          else image.addEventListener('load',ready,{once:true});
+        }
+      }
       const pending=images.length?Promise.allSettled(images.map(image=>image.decode())).then(schedule):Promise.resolve();
       decoded.set(scene,pending);
     }
@@ -637,7 +645,7 @@
     if(a.id==='camera'||a.id==='depth'){
       // Wipe only the spectrum. Keep the dividing rules and the camera still.
       paint(b,'background-color','transparent');
-      paint(b.querySelector('.optic-view'),'clip-path','inset(0 '+(100-100*p)+'% 0 0)');
+      paint(b.querySelector('picture'),'clip-path','inset(0 '+(100-100*p)+'% 0 0)');
       if(t<.18){
         paint(b.querySelector('.optic-field'),'visibility','hidden');
         paint(b.querySelector('.lens-card'),'visibility','hidden');
@@ -1076,6 +1084,8 @@
     else if(position!==previousPosition)prepareModels(a.id);
     const previous=steps[i-1];
     if(previous)prepareImages(previous.node);
+    // Start the large photo in the preceding hardware sequence, off the intro path.
+    if(b?.id==='usb-c')prepareImages(sceneMap.get('camera').node);
     if(b && (b.id==='sound-map'||portraits.includes(b.id)) && steps[i+2])prepareImages(steps[i+2].node);
     if(b && (a.id!=='hero'||t>0))prepareImages(b.node);
     // Never suspend an input animation while a photo is decoding.
