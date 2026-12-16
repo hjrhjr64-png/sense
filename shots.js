@@ -52,14 +52,10 @@
     }
     return L.lens;
   }
-  // Focus the actual lens stack in the card, compensating for its unequal
-  // extents as each of the three optical assemblies rises out of the case.
+  // Anchor the chassis once. Only the optical assembly changes with the frame.
   function lensPose(frame){
     const {x,y,k}=lensBox();
-    const u=(frame-60)/48;
-    return [378,-48,sample(u,[7.51,7.408,7.15])*k/L.scale,
-      (x+sample(u,[6.8,-21.8,-21])*k)/L.sx,(y+sample(u,[-15.5,-7.4,.9])*k)/L.sy,
-      0,-10,4,0,frame];
+    return [378,-48,7.182*k/L.scale,(x+4*k)/L.sx,(y+k)/L.sy,0,-10,4,0,frame];
   }
   function portPose(){
     if(!L.mobile)return poses['usb-c'];
@@ -71,7 +67,7 @@
       const from=portPose();
       if(!t){body(from,{yaw:dragAngle,pitch:dragPitch});return;}
       const to=lensPose(60);
-      const u=progress(t,0,.62),open=ease(progress(t,.62,.94));
+      const u=progress(t,0,.70),open=ease(progress(t,.67,.96));
       const pull=sample(u,[0,.18,.38,.55,.72,.865,.96,1]);
       const land=sample(u,[0,0,.035,.15,.38,.65,.90,1]);
       const turn=sample(u,[0,0,.11,.28,.5,.72,.89,1]);

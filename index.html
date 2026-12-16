@@ -34,18 +34,18 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%23101110'/%3E%3Ctext x='32' y='47' text-anchor='middle' font-family='Arial' font-size='44' font-weight='700' fill='white'%3ES%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=sense-frames-05-08"><link rel="stylesheet" href="responsive.css?v=sense-frames-05-08">
+<link rel="stylesheet" href="style.css?v=optics4k"><link rel="stylesheet" href="responsive.css?v=sense-frames-05-08">
 <link rel="preload" href="fonts/inter-regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/inter-medium.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/inter-bold.woff2" as="font" type="font/woff2" crossorigin>
 <script defer src="signal.js?v=sense-signal1"></script>
 <script defer src="assets/lidar.js?v=finish5"></script>
 <script defer src="product-3d.js?v=sense-metal2"></script>
-<script defer src="layout.js?v=sense-frames-05-08"></script>
-<script defer src="shots.js?v=sense-frames-05-08"></script>
+<script defer src="layout.js?v=optics4k"></script>
+<script defer src="shots.js?v=optics4k"></script>
 <script defer src="controls.js?v=sense-scroll-r2"></script>
 <script defer src="navigation.js?v=sense-signal1"></script>
-<script defer src="motion.js?v=sense-frames-05-08-hero1"></script>
+<script defer src="motion.js?v=optics4k"></script>
 </head><body>
 <a class="skip" href="#faq">Skip the product presentation</a>
 <main id="experience"><div class="viewport"><div class="stage">
@@ -197,7 +197,10 @@
 
 <section data-layer="681:13219" class="scene optics" id="camera" aria-label="Camera" inert>
   <div class="optic-surface">
-    <img class="optic-view" src="assets/bike-cam.webp" loading="lazy" alt="Orange bicycle on the riverside">
+    <picture>
+      <source media="(max-width: 420px) and (max-resolution: 3dppx), (max-width: 620px) and (max-resolution: 2dppx)" srcset="assets/bike-cam-1920.webp?v=optics4k">
+      <img class="optic-view" src="assets/bike-cam.webp?v=optics4k" loading="lazy" alt="Orange bicycle on the riverside">
+    </picture>
     <div class="optic-field"></div>
     <div class="lens-card">
       <div class="lens-head">
@@ -218,7 +221,10 @@
 
 <section data-layer="679:385" class="scene optics" id="depth" aria-label="Depth receiver" inert>
   <div class="optic-surface">
-    <img class="optic-view" src="assets/bike-depth.webp" loading="lazy" alt="Depth map of the bicycle and the riverside railings">
+    <picture>
+      <source media="(max-width: 420px) and (max-resolution: 3dppx), (max-width: 620px) and (max-resolution: 2dppx)" srcset="assets/bike-depth-1920.webp?v=optics4k">
+      <img class="optic-view" src="assets/bike-depth.webp?v=optics4k" loading="lazy" alt="Depth map of the bicycle and the riverside railings">
+    </picture>
     <div class="optic-field"></div>
     <div class="lens-card">
       <div class="lens-head">
@@ -239,7 +245,10 @@
 
 <section data-layer="679:399" class="scene optics" id="infrared" aria-label="IR emitter" inert>
   <div class="optic-surface">
-    <img class="optic-view" src="assets/bike-ir.webp" loading="lazy" alt="Infrared point cloud outlining the bicycle">
+    <picture>
+      <source media="(max-width: 420px) and (max-resolution: 3dppx), (max-width: 620px) and (max-resolution: 2dppx)" srcset="assets/bike-ir-1920.webp?v=optics4k">
+      <img class="optic-view" src="assets/bike-ir.webp?v=optics4k" loading="lazy" alt="Infrared point cloud outlining the bicycle">
+    </picture>
     <div class="optic-field"></div>
     <div class="lens-card">
       <div class="lens-head">
@@ -271,7 +280,7 @@
   <div data-layer="756:8886" style="position:absolute;align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;left:52px;top:104px;width:930px">
     <div data-layer="780:26024" style="overflow-wrap:break-word;align-content:stretch;display:flex;flex-direction:column;gap:20px;align-items:flex-start;font-style:normal;position:relative;flex-shrink:0;color:#101110;width:100%">
       <p role="heading" aria-level="2" data-layer="738:7619" style="font-family:Inter;font-weight:500;line-height:64px;position:relative;flex-shrink:0;font-size:64px;letter-spacing:-2.56px;width:100%" class="copy">Closer, faster.</p>
-      <p data-layer="738:7620" style="font-family:Inter;font-weight:400;line-height:34px;position:relative;flex-shrink:0;font-size:24px;letter-spacing:-0.24px;width:100%" class="copy">As you get closer, the pulses come more often.</p>
+      <p data-layer="738:7620" style="font-family:Inter;font-weight:400;line-height:25px;position:relative;flex-shrink:0;font-size:18px;letter-spacing:-0.18px;width:100%" class="copy">As you get closer, the pulses come more often.</p>
     </div>
   </div>
   <div data-layer="738:7621" data-name="Поле дистанции / под гарнитурой" style="position:absolute;height:1080px;left:0;top:0;width:1920px">
@@ -422,7 +431,7 @@
     <p data-layer="752:7675" style="overflow-wrap:break-word;position:absolute;font-family:Geist Mono;font-weight:500;line-height:21px;left:56px;color:#101110;font-size:16px;top:41px;width:420px" class="copy">01 / FOREHEAD BAND</p>
     <p data-layer="752:7676" style="overflow-wrap:break-word;position:absolute;font-family:Geist Mono;font-weight:500;line-height:21px;left:908px;color:#101110;font-size:16px;text-align:right;top:41px;width:310px;transform:translate(-100%,0)" class="copy">000° / 360°</p>
     <p role="heading" aria-level="2" data-layer="752:7677" style="overflow-wrap:break-word;position:absolute;font-family:Inter;font-weight:500;line-height:63px;left:56px;font-style:normal;color:#101110;font-size:64px;top:101px;letter-spacing:-2.56px;width:835px" class="copy">Across the forehead</p>
-    <p data-layer="752:7678" style="overflow-wrap:break-word;position:absolute;font-family:Inter;font-weight:400;line-height:28px;left:52px;font-style:normal;color:#101110;font-size:24px;top:934px;letter-spacing:-0.24px;width:760px" class="copy">The band rests above your eyebrows. Sound travels through the contact pads, leaving your ears open.</p>
+    <p data-layer="752:7678" style="overflow-wrap:break-word;position:absolute;font-family:Inter;font-weight:400;line-height:25px;left:52px;font-style:normal;color:#101110;font-size:18px;top:934px;letter-spacing:-0.18px;width:760px" class="copy">The band rests above your eyebrows. Sound travels through the contact pads, leaving your ears open.</p>
     <div data-layer="752:7679" data-name="Внутренний край" style="position:absolute;background-color:#c9cac1;height:1080px;left:959px;top:0;width:1px"></div>
   </div>
   <div data-layer="752:7680" data-name="02 · Rear band" style="position:absolute;background-color:#faf9f5;height:1080px;left:calc(40% + 192px);overflow:clip;top:0;width:960px">
@@ -437,7 +446,7 @@
     <p data-layer="752:7698" style="overflow-wrap:break-word;position:absolute;font-family:Geist Mono;font-weight:500;line-height:21px;left:56px;color:#101110;font-size:16px;top:41px;width:420px" class="copy">02 / REAR BAND</p>
     <p data-layer="752:7699" style="overflow-wrap:break-word;position:absolute;font-family:Geist Mono;font-weight:500;line-height:21px;left:908px;color:#101110;font-size:16px;text-align:right;top:41px;width:310px;transform:translate(-100%,0)" class="copy">000° / 360°</p>
     <p role="heading" aria-level="2" data-layer="752:7700" style="overflow-wrap:break-word;position:absolute;font-family:Inter;font-weight:500;line-height:63px;left:56px;font-style:normal;color:#101110;font-size:64px;top:101px;letter-spacing:-2.56px;width:835px" class="copy">Behind the head</p>
-    <p data-layer="752:7701" style="overflow-wrap:break-word;position:absolute;font-family:Inter;font-weight:400;line-height:28px;left:56px;font-style:normal;color:#101110;font-size:24px;top:934px;letter-spacing:-0.24px;width:760px" class="copy">The band curves behind your head. The pads sit just in front of your ears, so you can still hear the street.</p>
+    <p data-layer="752:7701" style="overflow-wrap:break-word;position:absolute;font-family:Inter;font-weight:400;line-height:25px;left:56px;font-style:normal;color:#101110;font-size:18px;top:934px;letter-spacing:-0.18px;width:760px" class="copy">The band curves behind your head. The pads sit just in front of your ears, so you can still hear the street.</p>
     <div data-layer="752:7702" data-name="Внутренний край" style="position:absolute;background-color:#c9cac1;height:1080px;left:0;top:0;width:1px"></div>
   </div>
 </section>
@@ -456,7 +465,7 @@
   </div>
   <div data-layer="775:2173" style="overflow-wrap:break-word;position:absolute;align-content:stretch;display:flex;flex-direction:column;gap:20px;align-items:flex-start;justify-content:center;left:52px;font-style:normal;color:#101110;top:451px;width:486px">
     <p data-layer="775:2174" style="font-family:Inter;font-weight:500;line-height:64px;min-width:100%;position:relative;flex-shrink:0;font-size:64px;letter-spacing:-2.56px;width:min-content" class="copy">Find the slot.</p>
-    <p data-layer="775:2175" style="font-family:Inter;font-weight:400;line-height:30px;position:relative;flex-shrink:0;font-size:24px;letter-spacing:-0.24px;width:343px" class="copy">Feel for the slot between the two raised guides.</p>
+    <p data-layer="775:2175" style="font-family:Inter;font-weight:400;line-height:25px;position:relative;flex-shrink:0;font-size:18px;letter-spacing:-0.18px;width:343px" class="copy">Feel for the slot between the two raised guides.</p>
   </div>
   <div class="art-plane dock-details">
     <div class="leader" style="--delay:230ms">
@@ -478,7 +487,7 @@
   </div>
   <div data-layer="769:1301" style="overflow-wrap:break-word;position:absolute;align-content:stretch;display:flex;flex-direction:column;gap:20px;align-items:flex-start;left:52px;font-style:normal;color:#101110;top:451px;width:486px">
     <p data-layer="769:1278" style="font-family:Inter;font-weight:500;line-height:64px;min-width:100%;position:relative;flex-shrink:0;font-size:64px;letter-spacing:-2.56px;width:min-content" class="copy">Lower the clip.</p>
-    <p data-layer="769:1279" style="font-family:Inter;font-weight:400;line-height:30px;position:relative;flex-shrink:0;font-size:24px;letter-spacing:-0.24px;width:343px" class="copy">Lower the clip between the guides. The magnets bring the contacts together.</p>
+    <p data-layer="769:1279" style="font-family:Inter;font-weight:400;line-height:25px;position:relative;flex-shrink:0;font-size:18px;letter-spacing:-0.18px;width:343px" class="copy">Lower the clip between the guides. The magnets bring the contacts together.</p>
   </div>
   <div data-layer="778:2" class="dock-progress" data-name="Group" style="position:absolute;display:contents;left:calc(20% + 294px);top:990px">
     <p data-layer="769:1274" style="overflow-wrap:break-word;position:absolute;font-family:Geist Mono;font-weight:500;line-height:21px;left:calc(20% + 294px);color:#101110;font-size:16px;top:990px;width:181px" class="copy">LOCATE</p>
@@ -506,7 +515,7 @@
   </div>
   <div data-layer="769:1300" style="overflow-wrap:break-word;position:absolute;align-content:stretch;display:flex;flex-direction:column;gap:20px;align-items:flex-start;left:52px;font-style:normal;color:#101110;top:451px;width:486px">
     <p data-layer="769:1293" style="font-family:Inter;font-weight:500;line-height:64px;min-width:100%;position:relative;flex-shrink:0;font-size:64px;letter-spacing:-2.56px;width:min-content" class="copy">Charging.</p>
-    <p data-layer="769:1294" style="font-family:Inter;font-weight:400;line-height:30px;position:relative;flex-shrink:0;font-size:24px;letter-spacing:-0.24px;width:343px" class="copy">A short tone confirms that the clip is docked and charging.</p>
+    <p data-layer="769:1294" style="font-family:Inter;font-weight:400;line-height:25px;position:relative;flex-shrink:0;font-size:18px;letter-spacing:-0.18px;width:343px" class="copy">A short tone confirms that the clip is docked and charging.</p>
   </div>
   <div data-layer="778:9" class="dock-progress" data-name="Group" style="position:absolute;display:contents;left:calc(20% + 294px);top:990px">
     <p data-layer="769:1289" style="overflow-wrap:break-word;position:absolute;font-family:Geist Mono;font-weight:500;line-height:21px;left:calc(20% + 294px);color:#101110;font-size:16px;top:990px;width:181px" class="copy">LOCATE</p>

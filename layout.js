@@ -34,11 +34,12 @@
     const room=w-gap-.526*photoW-.068*h;
     const cardW=stacked?w-2*gap:Math.min(w*.33,room,Math.max(444*scale,Math.min(310,h*.63)));
     const cardX=w-cardW-gap,cardY=stacked?photoH-gap:gap;
-    const unit=stacked?Math.min(1.16,w/665):Math.min(cardW/444,scale);
     const pad=stacked?Math.min(32,cardW*.055):cardW*36/444;
-    const body=stacked?Math.min(21,Math.max(14,Math.min(h*.019,w*.031))):Math.max(13,21*unit);
-    const mono=stacked?Math.min(16,Math.max(11,body*.78)):Math.max(10,16*unit);
-    const title=stacked?Math.min(36,body*1.72):Math.max(20,38*unit);
+    // Keep the 18/16 px hierarchy on laptops too. Only scale down for short or narrow cards.
+    const textScale=stacked?Math.min(1,h/940,w/440):Math.min(1,h/720,cardW/310);
+    const body=Math.max(stacked?14:13,Math.round(18*textScale));
+    const mono=Math.max(stacked?12:10,Math.round(16*textScale));
+    const title=stacked?Math.min(36,body*1.72):Math.max(20,38*Math.min(cardW/444,scale));
     for(const [name,value] of Object.entries({
       'screen-w':w,'screen-h':h,'card-gap':gap,'card-x':cardX,'card-y':cardY,
       'card-pad':pad,'photo-h':photoH,'lens-body':body,'lens-title':title,'lens-mono':mono

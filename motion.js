@@ -227,7 +227,7 @@
         add(scene,0,320,(el,q)=>{track.veil=q;});
       }
       const power=!!scene.querySelector('.dock-details');
-      const duration=power?280:scene.matches('.optics')?300:scene.matches(frameCopy)?385:scene.id==='kits'?390:590;
+      const duration=power?280:scene.matches('.optics')?400:scene.matches(frameCopy)?385:scene.id==='kits'?390:590;
       for(const row of scene.querySelectorAll('.rise-in')){
         add(row,parseFloat(row.style.getPropertyValue('--delay')),duration,(el,q)=>{
           el.style.transform='translateY('+130*(1-q)+'%)';
@@ -624,10 +624,10 @@
     }
     if(a.id==='usb-c'){
       // The photograph is fixed. The previous paper surface becomes the card.
-      const land=smooth(between(t,.17,.62));
+      const land=smooth(between(t,.13,.70));
       paint(b.querySelector('.optic-field'),'--land',land);
-      paint(b.querySelector('.lens-art'),'opacity',smooth(between(t,.60,.78)));
-      paint(b.querySelector('.optic-field'),'--rim',smooth(between(t,.46,.62)));
+      paint(b.querySelector('.lens-art'),'opacity',smooth(between(t,.65,.85)));
+      paint(b.querySelector('.optic-field'),'--rim',smooth(between(t,.39,.71)));
       paint(a,'z-index',3);
       paint(a,'background-color','transparent');
       for(const line of a.querySelectorAll('.copy-mask'))paint(line,'clip-path','inset(0 -.1em '+smooth(between(t,0,.15))*100+'% -.1em)');
@@ -835,7 +835,7 @@
       low:i===0?storyStart:left,high:right===dialogueStops.at(-1)?storyEnd:right};
   });
   const spans=[
-    cardSpan('usb-c',1180,.17),cardSpan('camera',930),cardSpan('depth',930),
+    cardSpan('usb-c',1620,.13),cardSpan('camera',930),cardSpan('depth',930),
     cardSpan('infrared',1120,0,.58),...storySpans,cardSpan('sound-map',810,.62),
     ...portraits.slice(0,-1).map(id=>cardSpan(id,820))
   ];
