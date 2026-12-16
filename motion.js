@@ -879,6 +879,12 @@
   }
   const ir=sceneMap.get('infrared');
   const storyStart=at('entrance');
+  // The entire breakup and reassembly follow input, including a reversal
+  // before the cloud has formed. Stop on the stills at either end.
+  const inParticles=(y,dir)=>dir>0
+    ? y>=ir.start-1.5/height && y<storyStart-1.5/height
+    : y>ir.start+ir.hold+1.5/height && y<=dialogueStops[0]+1.5/height;
+  const scrubParticles=y=>scrollTo(0,clamp(y,anchor('infrared'),dialogueStops[0])*height);
   const inStory=y=>y>=storyStart-1.5/height && y<=foundNumber+1.5/height;
   const inPan=(y,dir)=>dir>0
     ? y>=foundNumber-1.5/height && y<at('sound-map')-1.5/height
@@ -920,12 +926,12 @@
   }
   // The scene itself eases its mask or translation. Drive just that part
   // of the timeline, then land within the still range of the requested card.
-  function cardSpan(id,ms,begin=0,end=1){
+  function cardSpan(id,ms,begin=0){
     const step=sceneMap.get(id),edge=step.start+step.hold;
     const next=steps[steps.indexOf(step)+1];
-    const left=edge+step.travel*begin,right=edge+step.travel*end;
-    return {left,right,edge,ms,low:begin?left:step.start,high:end<1?right:next.start+next.hold,
-      back:anchor(id),forward:end<1?right:anchor(next.id)};
+    const left=edge+step.travel*begin,right=edge+step.travel;
+    return {left,right,edge,ms,low:begin?left:step.start,high:next.start+next.hold,
+      back:anchor(id),forward:anchor(next.id)};
   }
   // Keep the original scroll length. Each gesture plays one interval,
   // independent of the distance travelled by a wheel or finger.
@@ -936,7 +942,7 @@
   });
   const spans=[
     cardSpan('usb-c',1620,.13),cardSpan('camera',930),cardSpan('depth',930),
-    cardSpan('infrared',1480,0,.58),...storySpans,cardSpan('sound-map',810,.62),
+    ...storySpans,cardSpan('sound-map',810,.62),
     ...portraits.slice(0,-1).map(id=>cardSpan(id,820))
   ];
   const reverseSpans=spans.slice().reverse();
@@ -966,6 +972,14 @@
         else glide(ride.from,550);
       }
       return true;
+    }
+    if(inParticles(y,dir)){
+      const next=y+dir*distance;
+      if(next<anchor('infrared') || next>dialogueStops[0]){
+        scrubParticles(next);
+        return true;
+      }
+      return false;
     }
     // The final answer and the headset are connected by a freely scrubbed pan.
     // A long gesture may reach its far end, but must not start another step.
@@ -1050,6 +1064,11 @@
     // Tablet WebKit does not always provide native keyboard scrolling.
     // Apply just the requested distance, never jump to the next pose.
     const y=scrollY/height;
+    if(d && !ride && inParticles(y,d)){
+      e.preventDefault();
+      scrubParticles(y+d*(e.key.startsWith('Arrow')?40/height:.85));
+      return;
+    }
     if(d && !ride && inPan(y,d)){
       e.preventDefault();
       panTo(y+d*(e.key.startsWith('Arrow')?40/height:.85));
@@ -1076,6 +1095,11 @@
     if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
     const sideways=Math.abs(dx)>Math.abs(dy);
     const distance=sideways?dx:dy;
+    if(!ride && inParticles(swipe.start,Math.sign(distance))){
+      e.preventDefault();
+      scrubParticles(swipe.start+distance/height);
+      return;
+    }
     if(inStory(swipe.start) && (ride?.span?.story || (distance>0
       ? swipe.start<foundNumber-1.5/height : swipe.start>dialogueStops[0]+1.5/height))){
       e.preventDefault();
@@ -1094,12 +1118,6 @@
         scrollTo(0,clamp(swipe.start+dx/innerWidth*(hi-lo),lo,hi+.035)*height);
         return;
       }
-    }
-    // Keep free scrubbing on both sides, stopping at the first whole frame.
-    if(!sideways && dy>0 && swipe.start>=ir.start+ir.hold+ir.travel*.58 && swipe.start<storyStart){
-      e.preventDefault();
-      scrollTo(0,Math.min(dialogueStops[0],swipe.start+dy/height)*height);
-      return;
     }
     if(!sideways&&swipe.start>=storyStart-.002&&swipe.start<at('spatial-audio')){
       e.preventDefault();
