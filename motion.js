@@ -1,5 +1,17 @@
-(() => {
+(async () => {
   'use strict';
+  // WebKit can execute deferred scripts before the stage styles arrive.
+  // Read the viewport and calculate scroll anchors only after both sheets.
+  const pendingStyles=[...document.querySelectorAll('link[rel="stylesheet"]')].filter(link=>!link.sheet);
+  if(pendingStyles.length && document.readyState!=='complete'){
+    await Promise.race([
+      Promise.all(pendingStyles.map(link=>new Promise(resolve=>{
+        link.addEventListener('load',resolve,{once:true});
+        link.addEventListener('error',resolve,{once:true});
+      }))),
+      new Promise(resolve=>window.addEventListener('load',resolve,{once:true}))
+    ]);
+  }
   const stage = document.querySelector('.stage');
   const layout=window.SenseLayout;
   const viewport = stage.parentElement;
