@@ -803,7 +803,7 @@
     }
     if(b.id==='sound-map'){
       const {x,lift,radius}=shots.soundPan(t);
-      translate(a,-1920*.63*p,0);
+      // Keep the doorway still behind the rounded leading edge.
       translate(b,x,0);
       const r=radius*(layout.mobile?layout.scale:1)+'px';
       paint(b,'border-radius',r+' 0 0 '+r);
