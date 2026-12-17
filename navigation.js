@@ -103,7 +103,7 @@
       setTimeout(()=>run.classList.remove('letters'),740);
     }
   }
-  const action='a[href],button';
+  const action='a[href]:not([data-select-kit]),button';
   document.addEventListener('pointerover',e=>{
     const trigger=e.target.closest(action);
     if(trigger&&e.pointerType==='mouse'&&!trigger.contains(e.relatedTarget))roll(trigger);

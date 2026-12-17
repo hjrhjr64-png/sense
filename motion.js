@@ -725,7 +725,7 @@
             const indicator=n.style.display==='contents';
             for(const item of indicator?n.children:[n]){
               paint(item,'opacity',incoming?0:1);
-              if(indicator&&!incoming&&item.tagName==='DIV')translate(item,(layout.mobile?(layout.w-2*layout.gap+12)/3/layout.sx:150)*smooth(between(t,.11,.86)),0);
+              if(indicator&&!incoming&&item.tagName==='DIV')translate(item,(layout.mobile?(layout.w-2*layout.gap)/3/layout.sx:150)*smooth(between(t,.11,.86)),0);
             }
             continue;
           }
@@ -917,18 +917,34 @@
   }
   let displayed=0,filtered=0,stamp=0,snap=true;
   let previousPosition=-1;
+  const turnRate={fits:.026,kits:.021,demo:.021};
+  let turnScene='',turnTime=0,lastTurn=null;
   function updateModels(a,b,t){
-    // 09 and 11 make one full turn after the copy has entered. The same
-    // scroll position always has the same yaw, including on the way back.
-    let angle=0;
-    if(a.id in rotationLabels){
-      const phase=between(displayed,a.start+.25,a.start+a.hold-.08);
-      angle=360*smooth(phase);
-      rotation(a.node,angle%360);
-    }else if(b?.id in rotationLabels && t>0)rotation(b.node,0);
+    // Scroll places the objects. Once assembled they turn on the frame clock.
+    const fits=(a.id==='fits'&&t<.8)||(a.id==='open-ear'&&t>0);
+    const kits=a.id==='kits'||(a.id==='charging'&&t>.42);
+    const demo=a.id==='demo'||(a.id==='faq'&&t>.485);
+    const scene=fits?'fits':kits?'kits':demo?'demo':'';
+    if(scene!==turnScene){
+      turnScene=scene;
+      lastTurn=null;
+      turnTime=0;
+    }
+    const assembling=a.id==='charging'&&t<.87;
+    const rotating=scene&&!assembling&&a.id!=='faq'&&studio.has('rear');
+    if(rotating&&lastTurn!==null)turnTime+=Math.max(0,stamp-lastTurn);
+    lastTurn=rotating?stamp:null;
+    // Integrate a short ease-in, then keep a constant speed through every wrap.
+    const u=clamp(turnTime/600);
+    const elapsed=600*u*u*u*(1-u*.5)+Math.max(0,turnTime-600);
+    let angle=scene?elapsed*turnRate[scene]%360:0;
+    if(assembling)angle=(angle>180?angle-360:angle)*smooth(between(t,.42,.87));
     const veil=Math.max((tracks.get(a.node)?.veil||0)*(1-smooth(t/.14)),
       t>0?(tracks.get(b.node)?.veil||0)*smooth(between(t,.77,.84)):0);
-    if(shots.paint(a.id,b?.id,t,angle,veil))schedule();
+    const moving=shots.paint(a.id,b?.id,t,angle,veil);
+    if(fits)rotation(byId('fits'),(shots.bandYaw(angle)%360+360)%360);
+    if(kits)rotation(byId('kits'),(angle+360)%360);
+    if(rotating||moving)schedule();
   }
   const ir=sceneMap.get('infrared');
   const storyStart=at('entrance');
@@ -1267,6 +1283,17 @@
     snap=false;
     if(displayed!==target)schedule();
     const position=length-displayed<.6/height?length:displayed;
+    const i=steps.findIndex((s,k)=>k===steps.length-1 || position<steps[k+1].start-.00001);
+    const a=steps[i], b=steps[i+1];
+    const t=b?between(position,a.start+a.hold,a.start+a.hold+a.travel):0;
+    if(lastTurn!==null && position===previousPosition && !focusTarget && !reduced.matches &&
+       [...visible].every(n=>{
+         const track=tracks.get(n);
+         return !track || track.time===(n.classList.contains('entered')?track.end:0);
+       })){
+      updateModels(a,b,t);
+      return;
+    }
     const header=siteHeader;
     if(header)prepareCopy(header);
     if(header){
@@ -1275,9 +1302,6 @@
       // Collapse only after the full navigation is above the viewport.
       if(!headerHidden || reduced.matches)window.SenseNavigation.fold(target>0,reduced.matches);
     }
-    let i=steps.findIndex((s,k)=>k===steps.length-1 || position<steps[k+1].start-.00001);
-    const a=steps[i], b=steps[i+1];
-    const t=b?between(position,a.start+a.hold,a.start+a.hold+a.travel):0;
     if(a.id==='hero' && t>0)studio.prepare('clip');
     else if(position!==previousPosition)prepareModels(a.id);
     const previous=steps[i-1];
@@ -1508,10 +1532,12 @@
   });
   window.addEventListener('sense-model',()=>{heroDirty=true;previousPosition=-1;schedule();});
   document.addEventListener('visibilitychange',()=>{
+    lastTurn=null;
     if(document.hidden)cityVideos(0);
     else{previousPosition=-1;schedule();}
   });
   reduced.addEventListener('change',()=>{
+    turnScene='';lastTurn=null;
     if(ride?.span?.story)scrollTo(0,ride.to*height);
     ride=null;previousPosition=-1;
     if(reduced.matches&&intro)finishIntro();

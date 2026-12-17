@@ -181,11 +181,12 @@
   #fits > div > p:nth-of-type(3) { top:14% !important; font-size:40px !important; line-height:1.1 !important; letter-spacing:-.04em !important; }
   #fits > div > p:nth-of-type(4) { top:80.6% !important; font-size:var(--body) !important; line-height:1.32 !important; letter-spacing:-.01em !important; }
   :is(#dock,#alignment,#charging) > [data-poster] { top:var(--dockY) !important; left:50% !important; translate:-50% -50%; width:var(--dockSize) !important; height:var(--dockSize) !important; }
-  .dock-progress { display:grid !important; position:absolute; left:var(--g) !important; right:var(--g); top:auto !important; bottom:var(--g); transform:none !important; grid-template-columns:repeat(3,1fr); gap:12px; padding-bottom:14px; }
+  .dock-progress { display:grid !important; position:absolute; left:var(--g) !important; right:var(--g); top:auto !important; bottom:var(--g); transform:none !important; grid-template-columns:repeat(3,1fr); padding-bottom:14px; }
+  .dock-rail { left:0; top:auto; bottom:0; width:100%; }
   .dock-progress p { position:static !important; width:auto !important; transform:none !important; }
-  .dock-progress > div { top:auto !important; bottom:0; height:3px !important; width:calc((100% - 24px)/3) !important; left:0 !important; transform:none !important; }
-  #alignment .dock-progress > div { left:calc((100% + 12px)/3) !important; }
-  #charging .dock-progress > div { left:calc((100% + 12px)*2/3) !important; }
+  .dock-progress > div { top:auto !important; bottom:0; height:4px !important; width:calc(100% / 3) !important; left:0 !important; transform:none !important; }
+  #alignment .dock-progress > div { left:calc(100% / 3) !important; }
+  #charging .dock-progress > div { left:calc(200% / 3) !important; }
   #kits { --start:17.969%; --row:26.27%; --detail:42.68%; }
   #kits > [role=heading] { top:8.98% !important; left:var(--g) !important; width:auto !important; font-size:var(--title) !important; line-height:1.08 !important; letter-spacing:-.04em !important; transform:none !important; }
   #kits [data-select-kit] { top:var(--start) !important; left:var(--g) !important; width:calc(100% - var(--g)*2) !important; height:var(--row) !important; }

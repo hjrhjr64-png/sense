@@ -162,8 +162,9 @@
     const [cx,cy,k]=L.mobile?L.dock:[960,540,1];
     studio.draw({parts,cx,cy,unit:unit*k,az:a,el,focus,scissor});
   }
+  function bandYaw(time){return time+(dragScene==='fits'?dragAngle:0);}
   function bands(time,spread=0,x=0){
-    const angle=time + (dragScene==='fits'?dragAngle:0);
+    const angle=bandYaw(time);
     for(const [i,name] of ['fore','rear'].entries()){
       const fore=!i;
       const [cx,cy,k]=L.mobile?L.band:[480+960*i,541,1];
@@ -263,9 +264,12 @@
     });
     window.dispatchEvent(new Event('sense-model'));
   }
-  // Keep the landing pose still. Each model retains its own manual drag.
+  // Hold just the grabbed object under the pointer. The other keeps turning.
   const handles={clip:{yaw:0,pitch:0},band:{yaw:0,pitch:0}};
-  function demo(t){
+  let phase=0;
+  function demo(t,angle){
+    phase=angle;
+    if(pointer?.handle)pointer.handle.yaw=pointer.yaw+pointer.dx-pointer.sign*phase;
     const {p:travel,unit,cx,cy}=demoPose(t);
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const time=performance.now()-kitStart;
@@ -278,28 +282,32 @@
     lift=u===1?Number(selection>0):mix(fromLift,Number(selection>0),u);
     const joined=lift*travel;
     const moving=!still && (lift!==Number(selection>0)||accessories.some(b=>b.y!==b.to));
-    const orbit=travel*(360+handles.clip.yaw);
+    // On the way back blend the current pose into the front view of 13.4.
+    const offset=phase+handles.clip.yaw;
+    const orbit=travel*(360+(travel===1?offset:offset-360*Math.round(offset/360)));
     const tilt=travel*(12+handles.clip.pitch);
     if(L.mobile){
       const k=Math.min(L.demoH/244,L.w/390)/L.scale;
       // Lift clear of the mobile title while it is still off screen.
       const rise=ease(progress(travel,0,.54));
       const top=mix(cy,L.demoH*.5/L.sy,rise);
-      const ox=960+(cx-960+480*travel)*(1-travel)-joined*382;
+      // Clear space for the widest view of the rotating rear band as it enters.
+      const split=ease(progress(lift,0,.72));
+      const ox=960+(cx-960+480*travel)*(1-travel)-555*split*travel;
       const scissor=[0,0,1920,mix(1080,L.demoH/L.sy,travel)];
       for(const [i,band] of accessories.entries()){
         if(!travel||band.y<=-.999)continue;
-        studio.draw({parts:[[band.name]],cx:1260,cy:top+band.y*L.demoH*1.06/L.sy,unit:1.16*k*travel,
-          az:(i?180:0)+handles.band.yaw,el:30+handles.band.pitch,focus:i?[0,33,0]:[0,-37,11],scissor});
+        studio.draw({parts:[[band.name]],cx:1280,cy:top+band.y*L.demoH*1.06/L.sy,unit:1.04*k*travel,
+          az:(i?180:0)-phase+handles.band.yaw,el:30+handles.band.pitch,focus:i?[0,33,0]:[0,-37,11],scissor});
       }
-      const size=mix(unit,(3.49-.98*lift)*k,rise);
+      const size=mix(unit,(3.49-.98*split)*k,rise);
       body([orbit,tilt,size,ox,top,0,2,0,0,0],{roll:-9*travel,scissor});
       return moving;
     }
     for(const [i,band] of accessories.entries()){
       if(!travel||band.y<=-.999)continue;
       const y=790+(1-travel)*700;
-      studio.draw({parts:[[band.name]],cx:cx+band.y*1020,cy:y,unit:4.15,az:(i?180:0)+handles.band.yaw,
+      studio.draw({parts:[[band.name]],cx:cx+band.y*1020,cy:y,unit:4.15,az:(i?180:0)-phase+handles.band.yaw,
         el:27+handles.band.pitch,roll:0,focus:i?[0,33,0]:[0,-37,11],scissor:[0,0,960,1080]});
     }
     body([orbit,tilt,unit-3.85*joined,cx,cy-202*joined,0,2,0,0,0],{roll:-9*travel});
@@ -307,7 +315,8 @@
   }
   function paint(a,b,t,angle=0,veil=1){
     let moving=false;
-    if(dragScene!==a){dragScene=a;dragAngle=dragPitch=0;}
+    const dragTarget=a==='open-ear'&&t?'fits':a;
+    if(dragScene!==dragTarget){dragScene=dragTarget;dragAngle=dragPitch=0;}
     const sc=studio.canvas.style;
     // The mask passes between photographs only. Do not clear a full
     // WebGL framebuffer every frame while the studio is off screen.
@@ -404,11 +413,11 @@
     }else if(a==='dock'){dock(progress(t,0,.93),'approach');}
     else if(a==='alignment'){dock(progress(t,0,.85),'seat');}
     else if(a==='charging'){
-      kits(t,angle,true);
+      moving=kits(t,angle,t<.87);
       sc.zIndex=t>.18?'3':'0';
     }else if(a==='kits'){moving=kits(1,angle);if(t)sc.clipPath='inset(0 0 '+(ease(t)*100)+'% 0)';}
-    else if(a==='faq'&&t)moving=demo(t);
-    else if(a==='demo')moving=demo(1);
+    else if(a==='faq'&&t)moving=demo(t,angle);
+    else if(a==='demo')moving=demo(1,angle);
     studio.end();
     return moving;
   }
@@ -422,9 +431,9 @@
     if(id==='demo'){
       if((L.mobile?event.clientY>=L.demoH:event.clientX>innerWidth*.5) || event.button!==0 || !event.isPrimary)return;
       const band=selection>0 && (L.mobile?event.clientX>innerWidth*.45:event.clientY>innerHeight*.525);
-      const handle=band?handles.band:handles.clip;
-      pointer={id,x:event.clientX,y:event.clientY,handle,dx:0,
-        yaw:handle.yaw,e:handle.pitch,pointerId:event.pointerId};
+      const handle=band?handles.band:handles.clip,sign=band?-1:1;
+      pointer={id,x:event.clientX,y:event.clientY,handle,sign,dx:0,
+        yaw:handle.yaw+sign*phase,e:handle.pitch,pointerId:event.pointerId};
       stage.setPointerCapture(event.pointerId);event.preventDefault();
       return;
     }
@@ -436,7 +445,7 @@
     if(pointer.handle){
       if(event.pointerId!==pointer.pointerId)return;
       pointer.dx=(event.clientX-pointer.x)*.42;
-      pointer.handle.yaw=pointer.yaw+pointer.dx;
+      pointer.handle.yaw=pointer.yaw+pointer.dx-pointer.sign*phase;
       pointer.handle.pitch=Math.max(-28,Math.min(28,pointer.e+(event.clientY-pointer.y)*.15));
       window.dispatchEvent(new Event('sense-model'));
       return;
@@ -464,5 +473,5 @@
   window.addEventListener('pointercancel',release);
   window.addEventListener('blur',release);
   stage.addEventListener('lostpointercapture',release);
-  window.SenseShots={selectKit,paint,frameHero,kitShift,sample,demoPose,primeTurn,soundPan,lensOpen};
+  window.SenseShots={selectKit,paint,frameHero,kitShift,sample,demoPose,primeTurn,soundPan,lensOpen,bandYaw};
 })();

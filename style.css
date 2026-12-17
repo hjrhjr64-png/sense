@@ -157,6 +157,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 }
 .pose-poster { width:0; height:0; transform-origin:0 0; }
 
+.dock-rail { position:absolute; left:735px; top:1024px; width:450px; height:4px; background:rgb(185 183 173 / .46); }
 .dock-details { z-index:8; --text-x:1; --text-y:1; }
 [data-name="Поле дистанции / под гарнитурой"] { transform-origin:960px 655.5px; }
 .scene[data-dialogue], #entrance { --photo-origin:75% 50%; }
