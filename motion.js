@@ -297,16 +297,20 @@
     path.style.strokeDashoffset=1-smooth(between(q,.18,.7));
     caption.style.opacity=smooth(between(q,.7,1));
   }
-  // The three rows and three distance rings share the far → near cycle.
+  // Give each distance the same time. Centre each mark in its own slot,
+  // so the interval halves from FAR to CLOSER and again to NEAR.
   const rhythm=byId('sound-map').querySelector('[data-name^="PULSE RHYTHM /"]');
-  let band=-1,beat=0;
-  for(const item of [...rhythm.children].slice(1)){
-    if(item.tagName==='P'){band++;beat=0;}
-    item.style.setProperty('--phase',(band*1600)+'ms');
-    if(item.dataset.name?.startsWith('Импульс')){
-      item.style.setProperty('--beat',(beat++*1200/(2<<band))+'ms');
+  const axes=rhythm.querySelectorAll('[data-name="Ось интервала"]');
+  axes.forEach((axis,row)=>{
+    const marks=[];
+    for(let mark=axis.nextElementSibling;mark?.dataset.name?.startsWith('Импульс');mark=mark.nextElementSibling){
+      marks.push(mark);
     }
-  }
+    marks.forEach((mark,i)=>{
+      const phase=(row+(i+.5)/marks.length)/axes.length;
+      mark.style.setProperty('--pulse-at',phase);
+    });
+  });
   const dialogue=byId('dialogue-1');
   const messages=[...dialogue.querySelector('.messages').children];
   const status=dialogue.querySelector('.voice-status span');

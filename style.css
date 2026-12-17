@@ -298,10 +298,6 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 @media (prefers-reduced-motion:no-preference) {
   #entrance.live-returns > [data-name] { display:none; }
   @keyframes beat { 0%,100% { scale:1 .24; } 45% { scale:1 1; } 74% { scale:1 .49; } }
-  @keyframes ring {
-    0%,35%,100% { opacity:.4; transform:scale(1); }
-    7%,27% { opacity:1; stroke:#ff530d; stroke-width:2.5; transform:scale(1.018); }
-  }
   @keyframes wavefront {
     0% { opacity:0; transform:scale(.88,.9); }
     17% { opacity:.52; }
@@ -314,29 +310,21 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
   #kits [data-name="Разделение характеристик"] { transform-origin:top; }
   [data-phase="listening"] .wave i { animation:beat .59s ease-in-out infinite; }
 
-  @keyframes pulse-row {
-    0%,35%,100% { opacity:.56; }
-    5%,29% { opacity:1; }
-  }
   @keyframes pulse-dot {
-    0%,35%,100% { opacity:.29; transform:scaleY(.31); }
-    5%,29% { opacity:1; transform:scaleY(.78); }
+    0%,4%,100% { opacity:.36; transform:scaleY(.36); }
+    1.5%,2.5% { opacity:1; transform:scaleY(1); }
   }
-  @keyframes pulse-beat {
-    0%,6%,100% { scale:1; }
-    2% { scale:1.12 1.4; }
+  .sound-front {
+    transform-origin:960px 926px;
+    animation:wavefront 4.2s cubic-bezier(.27,.16,.28,.96) infinite;
+    vector-effect:non-scaling-stroke; stroke-width:1.2;
   }
-  .sound-rings > * { transform-origin:960px 926px; }
-  [data-segment="sound-map"] .sound-rings ellipse:not(.sound-front) { animation:ring 4.8s ease-in-out infinite backwards; }
-  [data-segment="sound-map"] .sound-rings ellipse:nth-child(2) { animation-delay:1.6s; }
-  [data-segment="sound-map"] .sound-rings ellipse:nth-child(3) { animation-delay:3.2s; }
-  .sound-front { animation:wavefront 4.2s cubic-bezier(.27,.16,.28,.96) infinite; vector-effect:non-scaling-stroke; stroke-width:1.2; }
-  [data-segment="sound-map"] [data-name^="PULSE RHYTHM /"] > :not(:first-child) {
-    animation:pulse-row 4.8s ease-in-out var(--phase) infinite backwards;
+  [data-name^="PULSE RHYTHM /"] > [data-name^="Импульс"] {
+    opacity:.36; transform:scaleY(.36);
   }
   [data-segment="sound-map"] [data-name^="PULSE RHYTHM /"] > [data-name^="Импульс"] {
-    animation:pulse-dot 4.8s ease-in-out var(--phase) infinite backwards,
-      pulse-beat 4.8s ease-in-out calc(var(--phase) + var(--beat) + 180ms) infinite backwards;
+    --pulse-cycle:4.8s;
+    animation:pulse-dot var(--pulse-cycle) ease-in-out calc((var(--pulse-at) - .02) * var(--pulse-cycle)) infinite backwards;
   }
 }
 
