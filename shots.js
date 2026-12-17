@@ -180,23 +180,29 @@
   // Three XYZ does that half-turn first, so the local pitch changes sign.
   let hovered=-1,zoomStamp=0;
   const zooms=[0,0,0];
+  function wakeZoom(){
+    zoomStamp=performance.now();
+    window.dispatchEvent(new Event('sense-model'));
+  }
   document.querySelectorAll('[data-select-kit]').forEach((card,i)=>{
-    card.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')hovered=i;});
-    card.addEventListener('pointerleave',()=>{if(hovered===i)hovered=-1;});
+    card.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){hovered=i;wakeZoom();}});
+    card.addEventListener('pointerleave',()=>{if(hovered===i){hovered=-1;wakeZoom();}});
   });
   function kits(t,angle,centerTransit=false){
     const now=performance.now(),step=Math.min(1,(now-zoomStamp)/290);
     zoomStamp=now;
+    let moving=false;
     for(const [i,config] of [
-      [[['dockA'],['fore',[0,-26.968,13.948],[-.31555,0,Math.PI]],['clip',[0,4,29.405]]],356,560/270,34,[0,5,15]],
+      [[['dockA'],['fore',[0,-26.968,13.948],[-.31555,0,Math.PI]],['clip',[0,4,29.405]]],348,560/270,34,[0,5,15]],
       [[['dock'],['clip',[0,4,29.405]]],960,435/98,24,[0,4,24]],
-      [[['dockB'],['rear',[0,-14,24.145]],['clip',[0,4,29.405]]],1564,560/270,34,[0,12,15]]
+      [[['dockB'],['rear',[0,-14,24.145]],['clip',[0,4,29.405]]],1572,560/270,34,[0,12,15]]
     ].entries()){
       const [parts,dx,du,el,focus]=config;
-      const [cx,cy,k]=L.mobile?L.kits[i]:[dx,544.5,1],unit=du*k;
+      const [cx,cy,k]=L.mobile?L.kits[i]:[dx,520,1],unit=du*k;
       const [x,y,q]=kitShift(t,i);
       const active=hovered===i&&!centerTransit;
       zooms[i]=matchMedia('(prefers-reduced-motion: reduce)').matches?0:clamp(zooms[i]+(active?step:-step));
+      if(zooms[i]!==Number(active))moving=true;
       const magnify=1+.088*ease(zooms[i]);
       if(i===1&&centerTransit){
         const [ox,oy,m]=L.mobile?L.dock:[960,540,1];
@@ -205,6 +211,7 @@
         studio.draw({parts,cx:cx+x,cy:cy+y,unit:unit*magnify,az:angle-20,el,focus});
       }
     }
+    return moving;
   }
   // Shared by the HTML panel, its distance rings and the WebGL layer.
   function soundPan(t){
@@ -212,9 +219,35 @@
     const lift=remaining*(20+88*remaining)*(L.mobile?L.scale/L.sy:1);
     return {x:1920*remaining,lift,radius:134*remaining};
   }
-  // Section 10, frames 05–24. The capsule and the camera share a clock.
-  function demoSlide(t){
-    return sample(progress(t,.615,1),[0,.15,.4,.68,.87,.97,1,1]);
+  // 13.4. Look out through the black window, hold the complete front
+  // view, then use one value for yaw, camera shift and the form's edge.
+  const pullback={
+    size:[11,9.45,8.15,6.85,5.63,4.55,3.69,2.95,2.22,1.62,1.36],
+    lensY:[540,540,540,540,536,529,515,498],
+    scale:[1,.963,.826,.687,.547,.426,.329,.248,.19],
+    alpha:[1,.98,.90,.76,.58,.35,.15,.035,0],
+    backdrop:[1,.58,.12,0],
+    // Optical centre offsets at each 30° pose, measured at 1.5×.
+    dx:[11.5,-18,-13.5,31.5,-14.5,-18.5,-7,17.5,12.5,-25.5,11,18.5,1],
+    dy:[1.5,2,2,1.5,.5,-1.5,-3.5,-5.5,-5.5,-4.5,-1,3,7]
+  };
+  const centres=pullback.lensY.map((y,i)=>y+134.5*pullback.size[i]).concat(692,538.58,538.64);
+  function demoPose(t){
+    const j=10*progress(t,0,.43),p=ease(progress(t,.485,1));
+    const s=pullback;
+    const lensY=sample(j/7,s.lensY);
+    const fit=Math.max(L.sx,L.sy)/L.scale;
+    const large=L.mobile?Math.min(L.w*.78/36,L.h*.69/52)/L.scale:11.9*1.36;
+    const k=mix(fit,large/(11.9*1.36),ease(progress(j,1,10)));
+    const z=sample(j/10,s.size)-.36*p;
+    const unit=11.9*k*z;
+    const off=z*(1-ease(progress(p,.90,1)))/1.5;
+    const dx=sample(p,s.dx)*off*ease(progress(j,7,8));
+    const dy=p? -sample(p,s.dy)*off : sample(j/10,centres)-540;
+    return {p,unit,cx:960-480*p-dx*k*L.scale/L.sx,cy:540+dy*k*L.scale/L.sy,
+      alpha:sample(j/8,s.alpha),backdrop:sample(j/3,s.backdrop),
+      slide:L.mobile?ease(progress(p,.27,1)):p,
+      scale:sample(j/8,s.scale),y:(lensY-540)*k*L.scale/L.sy};
   }
   const accessories=['fore','rear'].map(name=>({name,y:-1,from:-1,to:-1,delay:0}));
   let selection=0,kitStart=0,lift=0,fromLift=0;
@@ -230,54 +263,50 @@
     });
     window.dispatchEvent(new Event('sense-model'));
   }
-  // Both objects use the same clock. A drag holds just the picked object
-  // and absorbs the running phase into its offset until release.
+  // Keep the landing pose still. Each model retains its own manual drag.
   const handles={clip:{yaw:0,pitch:0},band:{yaw:0,pitch:0}};
-  let phase=0;
-  function demo(t,elapsed){
-    const travel=demoSlide(t),x=mix(960,480,travel);
-    const settle=ease(progress(t,.13,.42)),turn=ease(progress(t,.25,.95));
+  function demo(t){
+    const {p:travel,unit,cx,cy}=demoPose(t);
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const time=performance.now()-kitStart;
     const u=still?1:ease(progress(time,0,650));
     for(const band of accessories){
       const duration=band.to===0?550:420;
       const t=still?1:ease(progress(time,band.delay,band.delay+duration));
-      band.y=mix(band.from,band.to,t);
+      band.y=t===1?band.to:mix(band.from,band.to,t);
     }
-    lift=mix(fromLift,Number(selection>0),u);
+    lift=u===1?Number(selection>0):mix(fromLift,Number(selection>0),u);
     const joined=lift*travel;
-    const unit=mix(8,14.4,settle)-2.5*travel-3.85*joined;
-    phase=elapsed*.021;
-    if(pointer?.handle)pointer.handle.yaw=pointer.yaw+pointer.dx-pointer.sign*phase;
-    const orbit=360*turn+travel*(phase+handles.clip.yaw);
+    const moving=!still && (lift!==Number(selection>0)||accessories.some(b=>b.y!==b.to));
+    const orbit=travel*(360+handles.clip.yaw);
+    const tilt=travel*(12+handles.clip.pitch);
     if(L.mobile){
-      // A shared studio above the panel. Separate horizontal drag zones
-      // keep the two counter-rotating products usable with a thumb.
       const k=Math.min(L.demoH/244,L.w/390)/L.scale;
-      const cy=mix(540,L.demoH*.5/L.sy,travel);
-      const ox=960-joined*382;
+      // Lift clear of the mobile title while it is still off screen.
+      const rise=ease(progress(travel,0,.54));
+      const top=mix(cy,L.demoH*.5/L.sy,rise);
+      const ox=960+(cx-960+480*travel)*(1-travel)-joined*382;
       const scissor=[0,0,1920,mix(1080,L.demoH/L.sy,travel)];
       for(const [i,band] of accessories.entries()){
         if(!travel||band.y<=-.999)continue;
-        studio.draw({parts:[[band.name]],cx:1260,cy:cy+band.y*L.demoH*1.06/L.sy,unit:1.16*k*travel,
-          az:(i?180:0)-phase+handles.band.yaw,el:30+handles.band.pitch,focus:i?[0,33,0]:[0,-37,11],scissor});
+        studio.draw({parts:[[band.name]],cx:1260,cy:top+band.y*L.demoH*1.06/L.sy,unit:1.16*k*travel,
+          az:(i?180:0)+handles.band.yaw,el:30+handles.band.pitch,focus:i?[0,33,0]:[0,-37,11],scissor});
       }
-      const large=Math.min(L.w*.88/36,L.h*.64/52)/L.scale;
-      const size=mix(large,(3.49-.98*lift)*k,travel);
-      body([orbit,12*settle+travel*handles.clip.pitch,size,ox,cy,0,2,0,0,0],{roll:-9*settle,scissor});
-      return;
+      const size=mix(unit,(3.49-.98*lift)*k,rise);
+      body([orbit,tilt,size,ox,top,0,2,0,0,0],{roll:-9*travel,scissor});
+      return moving;
     }
     for(const [i,band] of accessories.entries()){
       if(!travel||band.y<=-.999)continue;
       const y=790+(1-travel)*700;
-      studio.draw({parts:[[band.name]],cx:x+band.y*1020,cy:y,unit:4.15,az:(i?180:0)-phase+handles.band.yaw,
+      studio.draw({parts:[[band.name]],cx:cx+band.y*1020,cy:y,unit:4.15,az:(i?180:0)+handles.band.yaw,
         el:27+handles.band.pitch,roll:0,focus:i?[0,33,0]:[0,-37,11],scissor:[0,0,960,1080]});
     }
-    const tilt=12*settle+travel*handles.clip.pitch;
-    body([orbit,tilt,unit,x,540-202*joined,0,2,0,0,0],{roll:-9*settle});
+    body([orbit,tilt,unit-3.85*joined,cx,cy-202*joined,0,2,0,0,0],{roll:-9*travel});
+    return moving;
   }
-  function paint(a,b,t,angle=0,elapsed=0,veil=1){
+  function paint(a,b,t,angle=0,veil=1){
+    let moving=false;
     if(dragScene!==a){dragScene=a;dragAngle=dragPitch=0;}
     const sc=studio.canvas.style;
     // The mask passes between photographs only. Do not clear a full
@@ -376,10 +405,12 @@
     else if(a==='alignment'){dock(progress(t,0,.85),'seat');}
     else if(a==='charging'){
       kits(t,angle,true);
-    }else if(a==='kits'){kits(1,angle);if(t)sc.clipPath='inset(0 0 '+(ease(t)*100)+'% 0)';}
-    else if(a==='faq'&&t){demo(t,elapsed);sc.clipPath=window.SenseShapes.demo(t);}
-    else if(a==='demo'){demo(1,elapsed);}
+      sc.zIndex=t>.18?'3':'0';
+    }else if(a==='kits'){moving=kits(1,angle);if(t)sc.clipPath='inset(0 0 '+(ease(t)*100)+'% 0)';}
+    else if(a==='faq'&&t)moving=demo(t);
+    else if(a==='demo')moving=demo(1);
     studio.end();
+    return moving;
   }
   let pointer=null;
   const inspect=document.querySelector('.inspect-clip');
@@ -391,9 +422,9 @@
     if(id==='demo'){
       if((L.mobile?event.clientY>=L.demoH:event.clientX>innerWidth*.5) || event.button!==0 || !event.isPrimary)return;
       const band=selection>0 && (L.mobile?event.clientX>innerWidth*.45:event.clientY>innerHeight*.525);
-      const handle=band?handles.band:handles.clip,sign=band?-1:1;
-      pointer={id,x:event.clientX,y:event.clientY,handle,sign,dx:0,
-        yaw:handle.yaw+sign*phase,e:handle.pitch,pointerId:event.pointerId};
+      const handle=band?handles.band:handles.clip;
+      pointer={id,x:event.clientX,y:event.clientY,handle,dx:0,
+        yaw:handle.yaw,e:handle.pitch,pointerId:event.pointerId};
       stage.setPointerCapture(event.pointerId);event.preventDefault();
       return;
     }
@@ -405,7 +436,7 @@
     if(pointer.handle){
       if(event.pointerId!==pointer.pointerId)return;
       pointer.dx=(event.clientX-pointer.x)*.42;
-      pointer.handle.yaw=pointer.yaw+pointer.dx-pointer.sign*phase;
+      pointer.handle.yaw=pointer.yaw+pointer.dx;
       pointer.handle.pitch=Math.max(-28,Math.min(28,pointer.e+(event.clientY-pointer.y)*.15));
       window.dispatchEvent(new Event('sense-model'));
       return;
@@ -433,5 +464,5 @@
   window.addEventListener('pointercancel',release);
   window.addEventListener('blur',release);
   stage.addEventListener('lostpointercapture',release);
-  window.SenseShots={selectKit,paint,frameHero,kitShift,sample,demoSlide,primeTurn,soundPan,lensOpen};
+  window.SenseShots={selectKit,paint,frameHero,kitShift,sample,demoPose,primeTurn,soundPan,lensOpen};
 })();

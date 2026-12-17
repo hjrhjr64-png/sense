@@ -67,11 +67,11 @@
     rows.forEach(({row, button, number, sign, panel}, i) => {
       const open = i === selected;
       row.style.top = y + 'px';
-      row.style.height = (open ? 233 : 126) + 'px';
+      row.style.height = (open ? 208 : 120) + 'px';
       button.setAttribute('aria-expanded', String(open));
       panel.inert = !open;
       number.style.color = sign.style.color = open ? '#ff854f' : '#fff';
-      y += (open ? 233 : 126) + 12;
+      y += (open ? 208 : 120) + 12;
     });
   }
   rows.forEach(({button}, i) => {
@@ -97,7 +97,10 @@
   const note=document.getElementById('email-note'),hint=note.textContent;
   const confirmation=form.querySelector('.confirmation');
   const content=form.querySelector('.form-content');
+  let fade;
   function resetForm(){
+    if(fade){fade.onfinish=null;fade.cancel();fade=null;}
+    content.inert=false;
     confirmation.hidden=true;
     content.hidden=false;
   }
@@ -138,13 +141,19 @@
       feedback(true);email.focus({preventScroll:true});return;
     }
     feedback(false);
-    email.value='';
-    content.hidden=true;confirmation.hidden=false;
-    confirmation.querySelector('h2').focus({preventScroll:true});
+    function confirmRequest(){
+      email.value='';
+      content.hidden=true;confirmation.hidden=false;
+      fade=null;
+      confirmation.querySelector('h2').focus({preventScroll:true});
+    }
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){confirmRequest();return;}
+    content.inert=true;
+    fade=content.animate([{opacity:1},{opacity:0}],{duration:225,easing:'ease-in'});
+    fade.onfinish=confirmRequest;
   });
-  const information = {
-    privacy: ['Privacy policy', 'Your email address stays in this tab and is cleared when you complete the form. This local demonstration does not send or store your details.'],
-    accessibility: ['Accessibility', 'Use your usual scroll controls to explore SENSE. Tab and Shift + Tab move between links and buttons. Enter or Space opens a question. Your system’s reduced-motion preference simplifies the transitions.']
-  };
-  document.querySelectorAll('[data-info]').forEach(button => button.addEventListener('click', () => message(...information[button.dataset.info])));
+  byLayer('835:31693').addEventListener('click',()=>message(
+    'Privacy and accessibility',
+    'Your email address stays in this tab and is cleared when you complete the form. This local demonstration does not send or store your details.\n\nUse your usual scroll controls to explore SENSE. Tab and Shift + Tab move between links and buttons. Enter or Space opens a question. Your system’s reduced-motion preference simplifies the transitions.'
+  ));
 })();

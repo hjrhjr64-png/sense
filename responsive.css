@@ -270,11 +270,10 @@
   .confirmation h2 { font-size:var(--title); margin:7vh 0 3vh; }
   .confirmation h2 + p { font-size:var(--body); }
   #demo .confirmation button { margin-top:7vh; padding:1em 2em; }
-  #footer { --col:calc((100% - 2*var(--g) - 48px)/3); --linkY:60.45%; }
-  #footer .wordmark { top:4.59% !important; }
+  #footer { --col:calc((100% - 2*var(--g) - 24px)/2); --linkY:min(64%,calc(89.35% - 235px)); }
+  #footer .wordmark { left:var(--g) !important; top:4.59% !important; transform:none !important; width:min(52vw,401px) !important; }
   #footer [data-name="Линия регистра"],#footer [data-name$="· ссылки"] { left:var(--x,var(--g)) !important; width:var(--col) !important; }
   #footer :is([data-layer="835:31681"],[data-layer="835:31682"]) { --x:calc(var(--g) + var(--col) + 24px); }
-  #footer :is([data-layer="835:31687"],[data-layer="835:31688"]) { --x:calc(var(--g) + var(--col)*2 + 48px); }
   #footer [data-name="Линия регистра"] { top:calc(var(--linkY) - 2.93%) !important; height:1px !important; }
   #footer [data-name$="· ссылки"] { top:var(--linkY) !important; gap:calc(20 * var(--u)) !important; overflow:visible !important; }
   #footer [data-name$="· ссылки"] > * { width:100% !important; }
@@ -303,10 +302,9 @@
   #demo [data-layer="807:29293"] { top:54.395%; }
   #demo #email-note { top:57.95%; font-size:14px !important; }
   #demo [type=submit] { top:77.435%; width:100% !important; height:max(44px,54 * var(--u)) !important; }
-  #footer { --col:calc((100% - 2*var(--g) - 18px)/2); --linkY:33.77%; }
+  #footer { --col:calc((100% - 2*var(--g) - 18px)/2); --linkY:min(63%,calc(90.28% - 190px)); }
   #footer .wordmark { top:3.55% !important; }
   #footer :is([data-layer="835:31681"],[data-layer="835:31682"]) { --x:calc(var(--g) + var(--col) + 18px); }
-  #footer :is([data-layer="835:31687"],[data-layer="835:31688"]) { --x:var(--g); --col:calc(100% - 2*var(--g)); --linkY:66.7%; }
   #footer [data-name$="· ссылки"] { gap:calc(17 * var(--u)) !important; }
   #footer [data-name$="· ссылки"] :is(button,a) { font-size:18px !important; line-height:1.38 !important; }
   #footer [data-layer="835:31692"] { top:90.28% !important; }
@@ -486,10 +484,10 @@
   #faq [data-question] p { transform:none !important; }
   #faq [data-question] p:nth-child(n+2) { font-size:16px !important; line-height:1.25 !important; }
   #faq [role=region] { padding:0 35px 14px 43px; font-size:16px !important; line-height:1.22 !important; }
-  #footer [data-name$="· ссылки"] { top:48% !important; width:29vw !important; gap:9px !important; }
+  #footer [data-name$="· ссылки"] { top:min(55%,calc(90% - 134px / var(--stage-y))) !important; width:45vw !important; gap:9px !important; }
   #footer [data-name$="· ссылки"] > * { width:100% !important; line-height:1.16 !important; }
   #footer [data-name$="· ссылки"] :is(button,a) { font-size:18px !important; }
-  #footer [data-name="Линия регистра"]:not([data-layer="835:31692"]) { top:43% !important; }
+  #footer [data-name="Линия регистра"]:not([data-layer="835:31692"]) { top:min(50%,calc(90% - 146px / var(--stage-y))) !important; }
   #footer [href="#hero"] { scale:var(--unscale); height:36px !important; bottom:26px !important; transform-origin:right bottom; }
   #footer [href="#hero"] p { top:9px !important; }
   #footer [data-layer="835:31693"] { top:auto !important; bottom:44px; transform-origin:left bottom; }

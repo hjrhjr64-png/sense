@@ -25,7 +25,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .product-transition { z-index: 4; }
 .rotation { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #demo input { background: transparent; border-radius: 0; }
-#demo input::placeholder { opacity: 1; color: #fff; }
+#demo input::placeholder { opacity: .56; color: #fff; }
 #demo [data-kit][aria-pressed="true"] { background-color: #f2efe8 !important; }
 #demo [data-kit][aria-pressed="false"] { background-color: #232623 !important; }
 #demo [data-kit][aria-pressed="true"] p { color: #101110 !important; }
@@ -51,7 +51,7 @@ dialog { border: 0; background: var(--paper); color: var(--ink); width: min(460p
 dialog::backdrop { background: rgb(16 17 16 / .64); }
 .dialog-body { display: grid; gap: 20px; }
 .dialog-body h2 { font-size: 32px; font-weight: 500; letter-spacing: -.05em; }
-.dialog-body p { line-height: 1.5; }
+.dialog-body p { white-space:pre-line; line-height: 1.5; }
 .dialog-body button { justify-self: start; padding: 10px 24px; background: var(--ink); color: white; border-radius: 24px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; } }
 
@@ -136,7 +136,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 .has-accessories .stage:is([data-segment="dock"],[data-segment="alignment"],[data-segment="charging"]) { background:var(--paper); }
 .has-accessories .stage:is([data-segment="dock"],[data-segment="alignment"],[data-segment="charging"]) > .scene.is-visible { background-color:transparent !important; }
 /* Fits still needs its moving bands above the two sliding panels. */
-.has-accessories .stage:is([data-segment="dock"],[data-segment="alignment"],[data-segment="charging"]) > .live-product { z-index:0 !important; }
+.has-accessories .stage:is([data-segment="dock"],[data-segment="alignment"]) > .live-product { z-index:0 !important; }
 .has-accessories .stage[data-segment="fits"] #dock.is-visible { background:transparent !important; }
 
 /* Scale the label, title and description as a single typeset column. */
@@ -347,7 +347,12 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 #faq [data-name="Contact us"] .copy-line,#demo button .copy-line { top:.025em; }
 [data-layer="655:13108"],#footer [data-name$="· ссылки"],[data-layer="756:8886"] { transform-origin:left top; }
 #footer [href="#hero"] { transform-origin:right center; }
-.kit-details { transform-origin:38px 800px; }
+.kit-details { transform-origin:32px 748px; }
+@media (aspect-ratio > 28/25) {
+  #kits [data-select-kit] { background:#f2efe7; overflow:clip; }
+}
+#footer :focus-visible { outline:2px solid white; }
+#footer [data-layer="835:31693"]:hover { text-decoration:underline; }
 [data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"] { transform-origin:left center; }
 /* 05 / Inverse stage scaling keeps the pixels of the card and the 3D camera aligned. */
 .optics { background:var(--ink); }
@@ -511,12 +516,21 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 /* Form alignment follows the panel's upper margin even on taller desktops. */
 .form-content,.confirmation { transform-origin:top center; }
 .confirmation { scale:var(--text-x) var(--text-y); }
-#demo input { outline:none; box-shadow:none; caret-color:#ff854f; }
+#demo input { outline:none; box-shadow:none; caret-color:#fff; }
 #demo input + div { transition:background-color .2s,transform .2s; }
-#demo input:focus + div { background:#ff854f !important; transform:scaleY(2); }
+#demo input:focus + div { background:#fff !important; transform:scaleY(2); }
 #demo input[aria-invalid=true] + div { background:#ff8573 !important; }
 #demo input[aria-invalid=true] ~ #email-note { color:#ff998b !important; }
 .confirmation { position:absolute; inset:0; padding:41px 60px; color:white; font:500 16px/22px 'Geist Mono',monospace; }
-.confirmation h2 { margin:90px 0 42px; font:500 64px/1 Inter,sans-serif; letter-spacing:-.04em; outline:none; }
-.confirmation h2 + p { max-width:540px; font:400 26px/1.35 Inter,sans-serif; }
-#demo .confirmation button { display:inline-block; position:relative; margin-top:75px; background:var(--accent); color:#101110; border-radius:36px; padding:20px 30px; }
+.confirmation h2 { margin:90px 0 32px; font:500 64px/1 Inter,sans-serif; letter-spacing:-.04em; outline:none; }
+.confirmation h2 + p { max-width:540px; font:400 18px/26px Inter,sans-serif; letter-spacing:-.01em; }
+#demo .confirmation button { display:inline-block; position:relative; margin-top:48px; background:var(--accent); color:#101110; border-radius:36px; padding:21px 30px; text-align:center; }
+@media (min-width:1200px) and (aspect-ratio > 28/25) {
+  #demo .confirmation button { width:252px; height:64px; padding:0; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .confirmation > * { animation:demo-arrive .32s ease-out backwards; }
+  .confirmation h2 + p { animation-delay:.1s; }
+  .confirmation .request-again { animation-delay:.24s; }
+}
+@keyframes demo-arrive { from { opacity:0; translate:0 12px; } }

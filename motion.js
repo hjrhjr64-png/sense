@@ -21,11 +21,11 @@
     ['entrance',.06,.68], ['dialogue-1',.055,.16], ['dialogue-2',.34,.16],
     ['dialogue-4',.09,.12], ['dialogue-5',.41,.15], ['dialogue-8',.035,.79],
     ['sound-map',.10,1.98], ['spatial-audio',.47,.74], ['voice-control',.47,.74],
-    ['bone-conduction',.47,.74], ['open-ear',.055,1.10], ['fits',.075,1.24],
+    ['bone-conduction',.47,.74], ['open-ear',.055,1.10], ['fits',1.48,1.24],
     // Spend a short stretch of scroll at each finished pose. Keep the
     // distance between landmarks unchanged, with no automatic advance.
     ['dock',.12,1.155], ['alignment',.12,.785], ['charging',.12,1.02],
-    ['kits',.045,.82], ['faq',.72,1.55], ['demo',.65,.96], ['footer',0,0]
+    ['kits',1.48,.82], ['faq',.72,1.55], ['demo',.65,.96], ['footer',0,0]
   ];
   let length = 0;
   const steps = cues.map(([id, hold, travel]) => {
@@ -37,7 +37,7 @@
   const at=id=>sceneMap.get(id).start;
   const anchor=id=>at(id)+.035;
   let height, scale, request = 0, intro = true, introStart = 0;
-  let focusTarget='',focusEdge='',loop='';
+  let focusTarget='',focusEdge='';
   let visible = new Set();
   let lastVisible = new Set();
   const changed = new Map();
@@ -211,7 +211,7 @@
           const card=row.closest('[data-select-kit]');
           if(card){
             const index=[...card.querySelectorAll('.copy')].indexOf(label);
-            start=([540,590,650,725,700,765][index]??765)+Number(card.dataset.selectKit)*46;
+            start=([540,590,650,725,700,765][index]??765)+[...scene.querySelectorAll('[data-select-kit]')].indexOf(card)*34;
           }
         }
         if(scene.id==='fits')start=label.getAttribute('role')==='heading'?40:315;
@@ -256,7 +256,7 @@
       });
       if(scene.id==='kits'){
         for(const card of scene.querySelectorAll('[data-select-kit]')){
-          const start=Number(card.dataset.selectKit)*80;
+          const start=[...scene.querySelectorAll('[data-select-kit]')].indexOf(card)*64;
           for(const rule of card.querySelectorAll('.kit-rule,[data-name="Линия"]')){
             add(rule,start,290,(n,q)=>n.style.scale=q+' 1');
           }
@@ -280,6 +280,10 @@
     if(ready && scene===currentBase && scene.querySelector('.dock-details')){
       const step=sceneMap.get(scene.id);
       track.time=Math.max(track.time,track.end*smooth(between(displayed,step.start,step.start+step.hold)));
+    }
+    if(ready && scene===currentBase && scene.id in rotationLabels){
+      const step=sceneMap.get(scene.id);
+      track.time=Math.max(track.time,track.end*smooth(between(displayed,step.start,step.start+.25)));
     }
     if(!ready && reverseLimit<1)track.time=Math.min(track.time,track.end*reverseLimit);
     if(track.time!==goal)schedule();
@@ -434,13 +438,6 @@
     }
     return 'inset('+(cy-h/2)+'px '+(1920-cx-w/2)+'px '+(1080-cy-h/2)+'px '+(cx-w/2)+'px round '+rx+'px / '+ry+'px)';
   }
-  function demoMask(t){
-    // Isotropic radius with continuous acceleration, including the first pixels.
-    const end=Math.hypot(layout.w,layout.h)*.54;
-    const start=Math.min(layout.w*.22,layout.h*.19);
-    const r=start*smooth(between(t,0,.35))+(end-start)*smooth(between(t,.165,.46));
-    return roundedWindow(960,540,3.8*r/layout.sx,2*r/layout.sy,0,r/layout.sx,r/layout.sy);
-  }
   // 08A / 08B. Size the window around the point of contact.
   const aperture={
     width:[0,86,272,745,1610,1840,1920],
@@ -469,7 +466,6 @@
     if(t<end)paint(scene.querySelector('[data-name^="Посадка /"]'),'visibility','hidden');
     paint(scene,'clip-path',roundedWindow(cx,cy,width,height,0,radius*inkX,radius*inkY));
   }
-  window.SenseShapes={demo:demoMask};
   const bg=layer(byId('city'),'634:13055'),street=layer(byId('city'),'634:13056');
   // One 2×4 stream supplies the surrounding tiles. The center stays independent
   // so the walk never restarts when the other clips become visible.
@@ -717,7 +713,7 @@
             const indicator=n.style.display==='contents';
             for(const item of indicator?n.children:[n]){
               paint(item,'opacity',incoming?0:1);
-              if(indicator&&!incoming&&item.tagName==='DIV')translate(item,(layout.mobile?(layout.w-2*layout.gap+12)/3/layout.sx:191)*smooth(between(t,.11,.86)),0);
+              if(indicator&&!incoming&&item.tagName==='DIV')translate(item,(layout.mobile?(layout.w-2*layout.gap+12)/3/layout.sx:150)*smooth(between(t,.11,.86)),0);
             }
             continue;
           }
@@ -863,24 +859,28 @@
       return;
     }
     if(b.id==='demo'){
-      paint(b,'clip-path',demoMask(t));
-      const q=shots.demoSlide(t);
-      if(layout.mobile)translate(layer(b,'807:29279'),0,1080*(1-q));
-      else {translate(layer(b,'807:29279'),960*(1-q),0);translate(layer(b,'807:29278'),480*(1-q),0);}
+      const pose=shots.demoPose(t),remaining=1-pose.slide;
+      // The FAQ is a reflection in the front glass, above the 3D layer.
+      paint(a,'z-index',5);
+      paint(a,'opacity',pose.alpha);
+      paint(a,'background-color','rgba(17,19,17,'+pose.backdrop+')');
+      paint(a,'scale',pose.scale);
+      translate(a,0,pose.y);
+      if(!pose.alpha)paint(a,'visibility','hidden');
+      translate(layer(b,'807:29279'),(layout.mobile?1920:960)*remaining,0);
+      if(!layout.mobile)translate(layer(b,'807:29278'),480*remaining,0);
       return;
     }
     if(b.id==='faq'){translate(b,0,1080*(1-p));paint(b,'z-index',6);return;}
     if(b.id==='footer'){
       paint(b,'z-index',6);
-      const q=smooth(between(t,0,.91));
-      translate(b,0,1080*(1-q));return;
+      translate(b,0,1080*(1-p));return;
     }
   }
   const rotationLabels={
     fits:['752:7676','752:7699'],
     kits:['791:27260']
   };
-  let loopTime=0,loopStamp=0,returnAngle=0;
   function rotation(scene,angle){
     for(const id of rotationLabels[scene.id]||[]){
       const value=layer(scene,id)?.querySelector('.copy-line');
@@ -905,36 +905,18 @@
   }
   let displayed=0,filtered=0,stamp=0,snap=true;
   let previousPosition=-1;
-  function updateModels(a,b,t,now){
-    const showFits=(a.id==='fits'&&t<.81)||(a.id==='open-ear'&&t>0);
-    const showKits=a.id==='kits'||(a.id==='charging'&&t>.42);
-    const showDemo=a.id==='demo'||(a.id==='faq'&&t>.58);
-    const spin=showFits?'fits':showKits?'kits':showDemo?'demo':'';
-    if(loop!==spin){
-      loop=spin;
-      loopTime=returnAngle=0;
-      loopStamp=now;
-    }
-    const assembling=showKits&&a.id==='charging'&&t<.87;
-    const delta=now-loopStamp;
-    if(!assembling&&delta<120 && (!showDemo||a.id==='demo'||t>.99))loopTime+=delta;
-    loopStamp=now;
+  function updateModels(a,b,t){
+    // 09 and 11 make one full turn after the copy has entered. The same
+    // scroll position always has the same yaw, including on the way back.
     let angle=0;
-    if(showFits||showKits){
-      // Ease into a constant turn rate. Stop the clock below the kit entrance
-      // threshold, so a reverse scroll unwinds to the exact charging pose.
-      const u=clamp(loopTime/850),ramp=850*u*u*u*(1-u*.5);
-      if(!assembling){
-        angle=(ramp+Math.max(0,loopTime-850))*(showFits?.026:.021)%360;
-        returnAngle=angle>180?angle-360:angle;
-      }else angle=returnAngle*smooth(between(t,.42,.87));
-      rotation(byId(spin),(angle+360)%360);
-    }
-    const seconds=showDemo&&a.id==='faq'?loopTime*smooth(between(t,.58,.98)):loopTime;
+    if(a.id in rotationLabels){
+      const phase=between(displayed,a.start+.25,a.start+a.hold-.08);
+      angle=360*smooth(phase);
+      rotation(a.node,angle%360);
+    }else if(b?.id in rotationLabels && t>0)rotation(b.node,0);
     const veil=Math.max((tracks.get(a.node)?.veil||0)*(1-smooth(t/.14)),
       t>0?(tracks.get(b.node)?.veil||0)*smooth(between(t,.77,.84)):0);
-    shots.paint(a.id,b?.id,t,angle,seconds,veil);
-    if(spin&&!assembling && (!showDemo || a.id==='demo'||t>.99))schedule();
+    if(shots.paint(a.id,b?.id,t,angle,veil))schedule();
   }
   const ir=sceneMap.get('infrared');
   const storyStart=at('entrance');
@@ -980,7 +962,9 @@
       // A reverse reveal ends on the same still as the start of the hold.
       // Restore its anchor to avoid a dead wheel gesture on the way back.
       if(ride.rest!=null && ride.rest!==to)scrollTo(0,ride.rest*height);
+      const finish=ride.finish;
       ride=null;
+      finish?.();
     }
     else schedule();
   }
@@ -1213,11 +1197,11 @@
     const from=swipe.start;
     let destination;
     if(dy>0){
-      if(from>=comparison.start-.002 && from<faq.start)destination='faq';
+      if(from>=comparison.start+comparison.hold-.002 && from<faq.start)destination='faq';
       if(from>=open.start-.002 && from<fits.start)destination='fits';
     }else{
       if(from>comparison.start+comparison.hold && from<faq.start+faq.hold)destination='kits';
-      if(from>open.start+open.hold && from<fits.start+fits.hold)destination='open-ear';
+      if(from>open.start+open.hold && from<fits.start+.08)destination='open-ear';
     }
     // No inertial skip or snap between Locate, Align and Charge.
     if(!sideways && !destination && from>=fits.start && from<comparison.start+comparison.hold){
@@ -1230,7 +1214,7 @@
       e.preventDefault();
       if(Math.abs(dy)<12)return;
       swipe.handled=true;
-      const to=anchor(destination);
+      const to=destination==='kits'?comparison.start+comparison.hold-.04:anchor(destination);
       glide(to,clamp(Math.abs(to-displayed)*815,265,850),false,displayed);
       return;
     }
@@ -1270,7 +1254,7 @@
     }
     snap=false;
     if(displayed!==target)schedule();
-    const position=displayed;
+    const position=length-displayed<.6/height?length:displayed;
     const header=siteHeader;
     if(header)prepareCopy(header);
     if(header){
@@ -1282,14 +1266,6 @@
     let i=steps.findIndex((s,k)=>k===steps.length-1 || position<steps[k+1].start-.00001);
     const a=steps[i], b=steps[i+1];
     const t=b?between(position,a.start+a.hold,a.start+a.hold+a.travel):0;
-    // During an idle orbit only render the geometry and the angle counters.
-    const animatingCopy=[...visible].some(n=>{
-      const track=tracks.get(n);
-      return track && track.time!==(n.classList.contains('entered')?track.end:0);
-    });
-    if(loop && !reduced.matches && !focusTarget && position===previousPosition && !animatingCopy){
-      updateModels(a,b,t,now);return;
-    }
     if(a.id==='hero' && t>0)studio.prepare('clip');
     else if(position!==previousPosition)prepareModels(a.id);
     const previous=steps[i-1];
@@ -1326,10 +1302,9 @@
     cityVideos(gridVisible?2:a.id==='hero' && t>.36?1:0);
     inspectClip.hidden=!(a.id==='hero' && t===0 && hasExterior());
     if(reduced.matches){
-      loop='';
       if(active.id in rotationLabels)rotation(active.node,0);
       shots.paint(active.id,null,0);
-    }else updateModels(a,b,t,now);
+    }else updateModels(a,b,t);
     previousPosition=position;
     stage.dataset.segment=a.id;stage.dataset.progress=t.toFixed(4);
     stage.dataset.current=active.id;
@@ -1438,9 +1413,9 @@
     if(!sceneMap.has(id))return;
     if(navigating){queued={id,push};return;}
     navigating=true;ride=null;window.SenseNavigation.close();
+    const source=stage.dataset.current;
     const commit=()=>{
       if(push){
-        const source=stage.dataset.current;
         if(sceneMap.has(source)&&source!==id){
           history.replaceState({sense:source},'','#'+source);
           history.pushState({sense:id},'','#'+id);
@@ -1451,7 +1426,16 @@
     const scene=sceneMap.get(id).node;
     prepareModels(id);
     const pending=prepareImages(scene);
-    if(reduced.matches || intro || !document.startViewTransition)commit();
+    if(!reduced.matches && source==='faq' && id==='demo' && push){
+      // Contact us travels through the same poses as a manual scroll.
+      // Only commit the URL and move focus after an uninterrupted ride.
+      const faq=sceneMap.get('faq');
+      const from=Math.max(faq.start+faq.hold,displayed);
+      const to=anchor(id);
+      window.dispatchEvent(new Event('sense-demo'));
+      glide(to,Math.max(500,1680*(to-from)/faq.travel),true,from);
+      ride.finish=commit;
+    }else if(reduced.matches || intro || !document.startViewTransition)commit();
     else{
       // A late image must not keep the navigation input lock alive.
       await Promise.race([pending,new Promise(resolve=>setTimeout(resolve,240))]);
