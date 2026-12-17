@@ -474,12 +474,10 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 #voice-control .photo-inset { --dot-x:146px; --jump:-125px; }
 #voice-control .inset-badge .copy + .copy { left:164px; }
 @media (prefers-reduced-motion:no-preference) {
-  /* The second photo is revealed from the left, then cleared from the left.
-     Both images stay still under the circular mask, as in Camera. */
+  /* The right edge of the second photo travels out and back. */
   @keyframes inset-wipe {
-    0%,34% { clip-path:inset(0 100% 0 0); }
+    0%,34%,100% { clip-path:inset(0 100% 0 0); }
     50%,84% { clip-path:inset(0); }
-    100% { clip-path:inset(0 0 0 100%); }
   }
   @keyframes inset-switch {
     0%,34%,100% { opacity:var(--first,0); }
