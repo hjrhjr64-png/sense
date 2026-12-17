@@ -191,7 +191,7 @@
   // Entry is a scroll threshold, but the animation runs to completion on its own.
   const entrances={
     'main-button':.89,'voice-button':.84,'spring-clip':.86,'usb-c':.87,
-    camera:.86,depth:.18,infrared:.18,'sound-map':.76,
+    camera:.86,depth:.18,infrared:.18,
     'spatial-audio':.96,'voice-control':.96,'bone-conduction':.96,'open-ear':.96,
     fits:.86,dock:.81,alignment:.94,charging:.86,kits:.88
   };
@@ -297,12 +297,27 @@
     path.style.strokeDashoffset=1-smooth(between(q,.18,.7));
     caption.style.opacity=smooth(between(q,.7,1));
   }
-  for(const [i,dot] of [...document.querySelectorAll('[data-name^="Импульс"]')].entries()){
-    dot.style.animationDelay=(i*315)+'ms';
+  // The three rows and three distance rings share the far → near cycle.
+  const rhythm=byId('sound-map').querySelector('[data-name^="PULSE RHYTHM /"]');
+  let band=-1,beat=0;
+  for(const item of [...rhythm.children].slice(1)){
+    if(item.tagName==='P'){band++;beat=0;}
+    item.style.setProperty('--phase',(band*1600)+'ms');
+    if(item.dataset.name?.startsWith('Импульс')){
+      item.style.setProperty('--beat',(beat++*1200/(2<<band))+'ms');
+    }
   }
   const dialogue=byId('dialogue-1');
   const messages=[...dialogue.querySelector('.messages').children];
   const status=dialogue.querySelector('.voice-status span');
+  const voice=status.parentElement;
+  const rows=messages.map(bubble=>[...bubble.children]);
+  const entrance=sceneMap.get('entrance');
+  const doorPhoto=t=>smooth(between(t,.035,.54));
+  function liftLine(node,q){
+    node.style.setProperty('--rise',(100*(1-q))+'%');
+    node.style.opacity=q;
+  }
   // Every slide ends with a complete line of dialogue. The camera, beam,
   // pointer and message share a playhead, including on the way back.
   const scans=[...dialogue.querySelectorAll('.scanner')];
@@ -333,12 +348,22 @@
       dialogue.dataset.phase=phase;
       status.textContent=phase.replaceAll('-',' ').toUpperCase();
     }
-    const lines=[between(first,.16,.91),between(door,.86,.96),between(second,.50,.92),between(number,.86,.96)];
+    // Let the photograph settle before turning on the voice indicator.
+    // Use the same position in both directions, including after a jump.
+    const intro=reduced.matches?1:between(position,entrance.start+entrance.hold,at('dialogue-1'));
+    voice.style.opacity=smooth(between(intro,.57,.70));
+    liftLine(status,smooth(between(intro,.66,.82)));
+    const blink=smooth(between(intro,.79,.87))*(1-smooth(between(intro,.87,.98)));
+    voice.style.setProperty('--indicator',smooth(between(intro,.67,.75))*(1-.8*blink));
+    const lines=[between(first,.085,.96),between(door,.80,.98),between(second,.38,.96),between(number,.80,.97)];
     dialogue.dataset.dialogue=lines.filter(q=>q>0).length;
     messages.forEach((bubble,i)=>{
-      const q=smooth(lines[i]);
-      bubble.style.opacity=q;
-      bubble.style.translate='0 '+12*(1-q)+'px';
+      const q=reduced.matches?Number(lines[i]>.5):lines[i];
+      bubble.style.opacity=smooth(between(q,0,.32));
+      const [author,body,more]=rows[i];
+      liftLine(author,smooth(between(q,.23,.57)));
+      liftLine(body,smooth(between(q,.48,more ? .82 : 1)));
+      if(more)liftLine(more,smooth(between(q,.69,1)));
       bubble.setAttribute('aria-hidden',String(!q));
     });
     scans.forEach((el,i)=>{
@@ -349,9 +374,10 @@
       const sweep=between(t,sweepStart,sweepEnd);
       const beam=1-smooth(between(t,sweepEnd,.55));
       const bar=el.querySelector('i');
-      el.style.opacity=i?frame:frame*beam;
+      // Keep the doorway bracketed until the sign becomes the next target.
+      el.style.opacity=i?frame:frame*(1-smooth(between(number,0,.035)));
       bar.style.top=(50+44*Math.cos(2*Math.PI*sweep))+'%';
-      bar.style.opacity=el.querySelector('b').style.opacity=i?beam:1;
+      bar.style.opacity=el.querySelector('b').style.opacity=beam;
 
       // A pause on each side of the pointer separates it from scan and speech.
       const tag=tags[i],cue=between(t,.60,.80);
@@ -411,20 +437,33 @@
     const r=start*smooth(between(t,0,.35))+(end-start)*smooth(between(t,.165,.46));
     return roundedWindow(960,540,3.8*r/layout.sx,2*r/layout.sy,0,r/layout.sx,r/layout.sy);
   }
-  function portrait(scene,t,start,end){
-    // Move the object to the photograph before opening the aperture.
-    // The photograph never moves. Fit against the farthest corner.
-    const pad=layout.mobile && scene.id==='spatial-audio' ? layout.pad : null;
-    const cx=pad?pad.x/layout.sx:960,cy=pad?pad.y/layout.sy:540;
-    const x=Math.max(cx,1920-cx)/inkX,y=Math.max(cy,1080-cy)/inkY;
-    const r=171,half=149.5,k=r*r-half*half;
-    // On tall screens the far corner meets the flat edge, not the arc.
-    // All aspect ratios reach the last exposed pixel at the same progress.
-    const fit=x*r<=half*y ? y/r : (x*x+y*y)/(Math.sqrt(x*x*r*r+k*y*y)+x*half);
-    const z=fit*smooth(between(t,start,end));
+  // 08A / 08B. Size the window around the point of contact.
+  const aperture={
+    width:[0,86,272,745,1610,1840,1920],
+    height:[0,50,154,430,955,1060,1080],
+    radius:[0,25,77,215,477.5,395,0]
+  };
+  function portrait(scene,t,start,end,previous){
+    const pad=layout.mobile ? layout.pads[(previous||scene).id] : null;
+    const u=between(t,start,end);
+    // Start on the physical contact, then fit the actual viewport.
+    const fit=smooth(between(u,1/6,5/6));
+    // Narrow crops place the pads at different heights. Match both centres
+    // until the aperture opens, then settle into the next photo's own crop.
+    if(pad && previous && fit<1){
+      const target=layout.pads[scene.id];
+      const photo=scene.querySelector('[data-name$=" fit"] > div');
+      translate(photo,(pad.x-target.x)*(1-fit)/layout.sx,(pad.y-target.y)*(1-fit)/layout.sy);
+    }
+    const size=pad?pad.width/(82*layout.scale):1;
+    const cx=pad?mix(pad.x/layout.sx,960,fit):960;
+    const cy=pad?mix(pad.y/layout.sy,540,fit):540;
+    const width=shots.sample(u,aperture.width)*mix(inkX*size,1,fit);
+    const height=shots.sample(u,aperture.height)*mix(inkY*size,1,fit);
+    const radius=shots.sample(u,aperture.radius)*mix(size,1,fit);
     // Even on an immediate reversal no unmasked headline can leak through.
     if(t<end)paint(scene.querySelector('[data-name^="Посадка /"]'),'visibility','hidden');
-    paint(scene,'clip-path',roundedWindow(cx,cy,641*z*inkX,342*z*inkY,0,r*z*inkX,r*z*inkY));
+    paint(scene,'clip-path',roundedWindow(cx,cy,width,height,0,radius*inkX,radius*inkY));
   }
   window.SenseShapes={demo:demoMask};
   const bg=layer(byId('city'),'634:13055'),street=layer(byId('city'),'634:13056');
@@ -615,7 +654,7 @@
   }
   const ember=['#ff590f','#ff7028','#ff8542','#ff995c','#ffae79','#ffc094','#ffd1ae','#ffe0c8','#fff0e4','#fff'];
   function scanDoor(context,t){
-    const {mobile,sx:ax,sy:ay,doorScale,doorX,doorY}=layout;
+    const {mobile,sx:ax,sy:ay,doorScale,doorX,doorY,doorZoom}=layout;
     const k=mobile?Math.max(1,layout.hero[2]/11.6):1;
     const leaving=t<.58;
     for(let i=0;i<samples.length;i++){
@@ -639,8 +678,8 @@
         px-=size*inkX*(1-flight)/2;py-=size*inkY*(1-flight)/2;
       }else if(t>.685){
         const point=contours[i],gather=smooth(between(t,.685+d.lag,.94+d.lag*.51));
-        const dx=mobile?(doorX+point[0]*doorScale)/ax:1886.52+(point[0]-1886.52)*1.09/inkY;
-        const dy=mobile?(doorY+point[1]*doorScale)/ay:540+(point[1]-540)*1.09/inkX;
+        const dx=mobile?(doorX+point[0]*doorScale)/ax:1886.52+(point[0]-1886.52)*doorZoom/inkY;
+        const dy=mobile?(doorY+point[1]*doorScale)/ay:540+(point[1]-540)*doorZoom/inkX;
         const curl=gather*(1-gather)*d.drift*6;
         px=mix(px,dx,gather)+Math.cos(a*1.6)*curl;
         py=mix(py,dy,gather)+Math.sin(a*1.3)*curl;
@@ -710,11 +749,17 @@
       return;
     }
     if(a.id==='usb-c'){
-      // The photograph is fixed. The previous paper surface becomes the card.
-      const land=smooth(between(t,.13,.70));
-      paint(b.querySelector('.optic-field'),'--land',land);
-      paint(b.querySelector('.lens-art'),'opacity',smooth(between(t,.65,.85)));
-      paint(b.querySelector('.optic-field'),'--rim',smooth(between(t,.39,.71)));
+      // 05/01–08. The paper edge follows the pullback, rounding only in flight.
+      const field=b.querySelector('.optic-field'),u=between(t,0,.70);
+      const left=shots.sample(u,[0,0,0,34,72,58,26,0])*layout.scale;
+      const right=shots.sample(u,[0,0,0,0,0,0,14,0])*layout.scale;
+      paint(field,'--land',shots.sample(u,[0,0,0,184,515,933,1267,1436])/1436);
+      paint(field,'--rim',shots.sample(u,[0,0,0,0,0,0,11,40])/40);
+      paint(field,'--corners',left+'px '+right+'px '+right+'px '+left+'px');
+      // On stacked layouts the upper divider belongs to the heading.
+      const rules=smooth(between(t,.65,.85));
+      paint(b.querySelector('.lens-head'),'opacity',rules);
+      paint(b.querySelector('.lens-art'),'opacity',rules);
       paint(a,'z-index',3);
       paint(a,'background-color','transparent');
       for(const line of a.querySelectorAll('.copy-mask'))paint(line,'clip-path','inset(0 -.1em '+smooth(between(t,0,.15))*100+'% -.1em)');
@@ -752,26 +797,36 @@
       return;
     }
     if(b===dialogue){
-      paint(b,'opacity',smooth(between(t,.07,.87)));
+      paint(b,'opacity',doorPhoto(t));
 
       return;
     }
     if(b.id==='sound-map'){
-      translate(a,-1920*p,0);translate(b,1920*(1-p),0);return;
+      const {x,lift,radius}=shots.soundPan(t);
+      translate(a,-1920*.63*p,0);
+      translate(b,x,0);
+      const r=radius*(layout.mobile?layout.scale:1)+'px';
+      paint(b,'border-radius',r+' 0 0 '+r);
+      // The background stays full height while the contents settle together.
+      for(const child of b.children){
+        if(layout.mobile&&child.matches('[data-poster],[data-layer="738:7621"]')){
+          paint(child,'translate','-50% calc(-50% + '+lift*layout.sy+'px)');
+        }else translate(child,0,lift);
+      }
+      return;
     }
     if(b.id==='spatial-audio'){
       for(const child of a.children){
-        if(!child.hasAttribute('data-poster'))paint(child,'opacity',1-smooth(between(t,0,.32)));
+        if(!child.hasAttribute('data-poster'))paint(child,'opacity',1-smooth(between(t,0,.125)));
       }
       paint(b,'z-index',5);portrait(b,t,.62,.955);
       return;
     }
     if(['voice-control','bone-conduction','open-ear'].includes(b.id)){
-      const out=1-smooth(between(t,.015,.345));
-      for(const node of a.querySelectorAll('.portrait-copy,.photo-inset')){
-        paint(node,'opacity',out);
-      }
-      portrait(b,t,0,.955);return;
+      const fade=smooth(between(t,0,.16));
+      paint(a.querySelector('[data-name^="Посадка /"]'),'opacity',1-fade);
+      paint(a,'--portrait-shade',.16*fade);
+      portrait(b,t,.13,.955,a);return;
     }
     if(b.id==='fits'){
       const slide=smooth(between(t,0,1));
@@ -908,7 +963,8 @@
     }
     const {from,to,ms,started,mask}=ride;
     const t=clamp((now-started)/Math.max(ms,1));
-    const y=mix(from,to,mask?t:smooth(t));
+    const progress=ride.progress?ride.progress(t):mask?t:smooth(t);
+    const y=mix(from,to,progress);
     // Keep the photograph still. Repeated scrollTo calls can move the sticky
     // viewport a frame behind the beam. Commit only the finished slide.
     if(ride.span?.story && t<1){
@@ -940,12 +996,27 @@
     return {story:true,ms,left,right,edge:left,back:left,forward:right,
       low:i===0?storyStart:left,high:right};
   });
+  const cameraEntry=cardSpan('usb-c',1620,.13);
   const spans=[
-    cardSpan('usb-c',1620,.13),cardSpan('camera',930),cardSpan('depth',930),
+    cameraEntry,cardSpan('camera',930),cardSpan('depth',930),
     ...storySpans,cardSpan('sound-map',810,.62),
     ...portraits.slice(0,-1).map(id=>cardSpan(id,820))
   ];
   const reverseSpans=spans.slice().reverse();
+  function slowLensOpening(ride){
+    // Add time only where the glass moves. On reversal, budget just the
+    // remaining fraction, keeping the pullback and the landing unchanged.
+    const {edge,right}=cameraEntry,{from,to,ms}=ride;
+    const [start,end]=shots.lensOpen.map(t=>mix(edge,right,t));
+    const extra=720*Math.abs(between(to,start,end)-between(from,start,end));
+    if(!extra)return;
+    const a=ms*between(start,from,to),b=ms*between(end,from,to);
+    ride.ms+=extra;
+    ride.progress=t=>{
+      const elapsed=t*ride.ms;
+      return (elapsed-extra*between(elapsed,Math.min(a,b),Math.max(a,b)+extra))/ms;
+    };
+  }
   function turn(span,dir,y){
     const {left,right,ms}=span;
     // On entry from a free-scrolling section the camera can lag scrollY.
@@ -960,6 +1031,7 @@
     }
     const duration=span.story && dir<0?ms*.68:ms;
     glide(to,clamp(duration*Math.abs(to-from)/(right-left),145,Math.max(1250,ms)),true,from);
+    if(span===cameraEntry)slowLensOpening(ride);
     ride.span=span;
     ride.rest=rest;
     if(span.story)ride.y=scrollY;
@@ -1242,7 +1314,7 @@
     }
     if(a.id==='entrance'&&!reduced.matches){
       if(contours.length)scatter(1);
-      paint(plate,'opacity',1-smooth(between(t,.07,.87)));
+      paint(plate,'opacity',1-doorPhoto(t));
     }
     if(visible.has(dialogue))conversation(position);
     // Start the eight neighbors just before the center pulls back.

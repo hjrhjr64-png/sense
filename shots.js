@@ -62,12 +62,13 @@
     const macro=L.h*(L.phone?.744:.76)/L.scale;
     return [360,-38,Math.min(Math.max(L.w*1.13/36,L.h*.017)/L.scale,macro/36.8),960,466,0,0,-22,0,0];
   }
+  const lensOpen=[.82,.96];
   function optics(a,t,manual){
     if(a==='usb-c'){
       const from=portPose();
       if(!t){body(from,{yaw:dragAngle,pitch:dragPitch});return;}
       const to=lensPose(60);
-      const u=progress(t,0,.70),open=ease(progress(t,.67,.96));
+      const u=progress(t,0,.70);
       const pull=sample(u,[0,.18,.38,.55,.72,.865,.96,1]);
       const land=sample(u,[0,0,.035,.15,.38,.65,.90,1]);
       const turn=sample(u,[0,0,.11,.28,.5,.72,.89,1]);
@@ -75,7 +76,10 @@
       pose[0]=mix(from[0],to[0],turn);pose[1]=mix(from[1],to[1],turn);
       pose[3]=mix(from[3],to[3],land);
       pose[4]=mix(from[4],to[4],sample(u,[0,.04,.12,.21,.37,.62,.86,1]));
-      pose[9]=5*turn+55*open;
+      // The glass starts moving at model frame 36. Its baked track already
+      // accelerates and settles, so play frames 36–60 at a steady rate.
+      const uncover=ease(progress(t,.67,lensOpen[0]));
+      pose[9]=5*turn+31*uncover+24*progress(t,...lensOpen);
       body(pose,{roll:2*turn,yaw:dragAngle*manual,pitch:dragPitch*manual});
       return;
     }
@@ -202,9 +206,11 @@
       }
     }
   }
-  function sound(t,az=0,cx=960,cy=655.5,unit=6.414){
-    if(L.mobile){cy=L.sound[1];unit*=L.sound[2];}
-    studio.draw({parts:[['fore']],cx,cy,unit,az:180+az,el:39.5,focus:[0,-37,11]});
+  // Shared by the HTML panel, its distance rings and the WebGL layer.
+  function soundPan(t){
+    const remaining=1-ease(t);
+    const lift=remaining*(20+88*remaining)*(L.mobile?L.scale/L.sy:1);
+    return {x:1920*remaining,lift,radius:134*remaining};
   }
   // Section 10, frames 05–24. The capsule and the camera share a clock.
   function demoSlide(t){
@@ -345,14 +351,22 @@
       }
       body(pose,{yaw:dragAngle*manual,pitch:dragPitch*manual});
     }else if(a==='dialogue-8'&&t){
-      sound(t,0,960+1920*(1-ease(t)),655.5);
+      const {x,lift}=soundPan(t);
+      const [cx,cy,k]=L.mobile?L.sound:[960,655.5,1];
+      studio.draw({parts:[['fore']],cx:cx+x,cy:cy+lift,unit:6.414*k,az:180,el:39.5,focus:[0,-37,11],
+        scissor:[x,0,1920-x,1080]});
     }else if(a==='sound-map'){
       const [cx,cy,k]=L.mobile?L.sound:[960,655.5,1];
-      const turn=ease(progress(t,0,.49)),align=ease(progress(t,.18,.57));
-      const x=L.mobile?L.pad.x/L.sx:960,y=L.mobile?L.pad.y/L.sy:540;
-      studio.draw({parts:[['fore']],cx:mix(cx,x,turn),cy:mix(cy,y,turn),unit:mix(6.414*k,L.mobile?L.pad.width/20.89/L.scale:3.8,align),
+      // Preserve the full profile before reducing it to the contact pad.
+      const turn=ease(progress(t,.075,.39)),align=ease(progress(t,.39,.60));
+      const pad=L.mobile?L.pads['spatial-audio']:null;
+      const x=pad?pad.x/L.sx:960,y=pad?pad.y/L.sy:540;
+      // In profile the far end of the band extends 84 mm to the right.
+      const profile=pad?Math.min(7.74*k,(L.w-pad.x-L.gap)/(84*L.scale)):7.74;
+      const size=mix(6.414*k,profile,turn);
+      studio.draw({parts:[['fore']],cx:mix(cx,x,turn),cy:mix(cy,y,ease(progress(t,0,.39))),unit:mix(size,pad?pad.width/20.89/L.scale:3.8,align),
         az:180+90*turn,el:39.5*(1-turn),focus:[0,mix(-37,2,turn),mix(11,3.5,turn)]});
-      sc.zIndex='2';sc.opacity=String(1-ease(progress(t,.65,.76)));
+      sc.zIndex='2';sc.opacity=String(sample(progress(t,.62,.955),[1,1,.72,.23,0,0,0]));
     }else if(a==='open-ear'&&t){bands(angle,0,1920*(1-ease(t)));}
     else if(a==='fits'){
       if(t){const width=1920*ease(progress(t,0,.80));dock(0,'top',L.mobile?[0,540-width*.28125,1920,width*.5625]:[960-width/2,0,width,1080]);}
@@ -419,5 +433,5 @@
   window.addEventListener('pointercancel',release);
   window.addEventListener('blur',release);
   stage.addEventListener('lostpointercapture',release);
-  window.SenseShots={selectKit,paint,frameHero,kitShift,sample,demoSlide,primeTurn};
+  window.SenseShots={selectKit,paint,frameHero,kitShift,sample,demoSlide,primeTurn,soundPan,lensOpen};
 })();

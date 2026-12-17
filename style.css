@@ -214,6 +214,10 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 
 /* Motion layers stay registered to the photographed or rendered object. */
 .stage { --settle:cubic-bezier(.36,.04,.16,1); }
+:is(#spatial-audio,#voice-control,#bone-conduction)::after {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:#000; opacity:var(--portrait-shade,0);
+}
 .portrait-copy {
   position:absolute; left:52px; top:748px; width:498px; height:268px;
   scale:var(--ink-x) var(--ink-y); transform-origin:left bottom; --text-x:1; --text-y:1;
@@ -251,8 +255,13 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
   transform-origin:top left;
 }
 .voice-status span { padding-top:2px; }
-.voice-status::before { content:''; width:7px; height:7px; border-radius:2px; background:#ff6524; }
+.voice-status::before { content:''; width:7px; height:7px; border-radius:2px; background:#ff6524; opacity:var(--indicator,1); }
+[data-phase="voice-assist"] .voice-status::before,
 [data-phase="dialogue-complete"] .voice-status::before { background:#d3d0c9; }
+.voice-status span,.messages :is(small,p) {
+  translate:0 var(--rise,0%);
+  clip-path:inset(-.12em -.1em var(--rise,0%) -.1em);
+}
 .wave { display:none; gap:3px; }
 .wave i { width:3px; }
 .wave i:nth-child(3) { background:#ff6524; }
@@ -277,7 +286,11 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
                   3px var(--corner),3px var(--corner),3px var(--corner),3px var(--corner);
   background-repeat:no-repeat;
 }
-.scanner.door { left:603px; top:78px; width:853px; height:918px; }
+.scanner.door {
+  left:603px; width:853px; top:var(--door-frame-top,78px); bottom:var(--door-frame-bottom,84px);
+  color:#fff; filter:drop-shadow(0 1px 2px #0009);
+}
+.tag.threshold { translate:0 calc(84px - var(--door-frame-bottom,84px)); }
 .scanner.number { left:1484px; top:417px; width:168px; height:159px; --corner:19px; color:#ff6524; }
 .scanner i { position:absolute; left:2%; right:2%; top:50%; height:2px; background:#ff6524; box-shadow:0 0 12px #ff692244; }
 .scanner b { left:12px; bottom:-46px; }
@@ -286,8 +299,8 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
   #entrance.live-returns > [data-name] { display:none; }
   @keyframes beat { 0%,100% { scale:1 .24; } 45% { scale:1 1; } 74% { scale:1 .49; } }
   @keyframes ring {
-    0%,70%,100% { opacity:.62; transform:scale(1); }
-    28% { opacity:1; transform:scale(1.026); }
+    0%,35%,100% { opacity:.4; transform:scale(1); }
+    7%,27% { opacity:1; stroke:#ff530d; stroke-width:2.5; transform:scale(1.018); }
   }
   @keyframes wavefront {
     0% { opacity:0; transform:scale(.88,.9); }
@@ -301,17 +314,30 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
   #kits [data-name="Разделение характеристик"] { transform-origin:top; }
   [data-phase="listening"] .wave i { animation:beat .59s ease-in-out infinite; }
 
+  @keyframes pulse-row {
+    0%,35%,100% { opacity:.56; }
+    5%,29% { opacity:1; }
+  }
   @keyframes pulse-dot {
-    0%,100% { opacity:.42; transform:scale(.84,.34); }
-    9% { opacity:1; transform:scale(1.12,1.12); }
-    23%,95% { opacity:.42; transform:scale(.84,.34); }
+    0%,35%,100% { opacity:.29; transform:scaleY(.31); }
+    5%,29% { opacity:1; transform:scaleY(.78); }
+  }
+  @keyframes pulse-beat {
+    0%,6%,100% { scale:1; }
+    2% { scale:1.12 1.4; }
   }
   .sound-rings > * { transform-origin:960px 926px; }
-  .sound-rings > :not(.sound-front) { animation:ring 4.2s ease-in-out infinite backwards; }
-  .sound-rings ellipse:nth-child(2) { animation-delay:.83s; }
-  .sound-rings ellipse:first-child { animation-delay:1.55s; }
+  [data-segment="sound-map"] .sound-rings ellipse:not(.sound-front) { animation:ring 4.8s ease-in-out infinite backwards; }
+  [data-segment="sound-map"] .sound-rings ellipse:nth-child(2) { animation-delay:1.6s; }
+  [data-segment="sound-map"] .sound-rings ellipse:nth-child(3) { animation-delay:3.2s; }
   .sound-front { animation:wavefront 4.2s cubic-bezier(.27,.16,.28,.96) infinite; vector-effect:non-scaling-stroke; stroke-width:1.2; }
-  [data-name^="PULSE RHYTHM /"] [data-name^="Импульс"] { animation:pulse-dot 4.9s ease-in-out infinite backwards; }
+  [data-segment="sound-map"] [data-name^="PULSE RHYTHM /"] > :not(:first-child) {
+    animation:pulse-row 4.8s ease-in-out var(--phase) infinite backwards;
+  }
+  [data-segment="sound-map"] [data-name^="PULSE RHYTHM /"] > [data-name^="Импульс"] {
+    animation:pulse-dot 4.8s ease-in-out var(--phase) infinite backwards,
+      pulse-beat 4.8s ease-in-out calc(var(--phase) + var(--beat) + 180ms) infinite backwards;
+  }
 }
 
 /* The outer plane positions the anchors. Each group, including hit areas,
@@ -348,7 +374,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
   background-size:cover; background-position:var(--photo-position);
 }
 /* A partial WebP must never paint over the matching full-frame preview. */
-#camera picture:not(.decoded) { background-image:url("assets/bike-cam-preview.webp"); }
+#camera picture:not(.decoded) { background-image:url("assets/bike-cam-preview.webp?v=bike4k-2"); }
 #depth picture:not(.decoded) { background-image:url("assets/bike-depth-preview.webp"); }
 #infrared picture:not(.decoded) { background-image:url("assets/bike-ir-preview.webp"); }
 .optic-view { display:block; width:100%; height:100%; object-fit:cover; object-position:var(--photo-position); }
@@ -356,7 +382,8 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 .optic-field {
   position:absolute; inset:0; background:var(--paper); --land:1; --rim:1;
   clip-path:inset(calc(var(--card-y) * var(--drop,var(--rim))) calc(var(--card-gap) * var(--rim))
-                  calc(var(--card-gap) * var(--rim)) calc(var(--card-x) * var(--land)));
+                  calc(var(--card-gap) * var(--rim)) calc(var(--card-x) * var(--land))
+                  round var(--corners,0px));
 }
 .lens-card {
   position:absolute; inset:var(--card-y) var(--card-gap) var(--card-gap) var(--card-x);
@@ -420,7 +447,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 /* 06 / The photo, scanner, number and particle destinations share this crop. */
 @media (aspect-ratio > 28/25) {
   #entrance > [data-name],#dialogue-1 :is([data-layer="712:591"],.photo-details) {
-    scale:calc(1.09 * var(--fill-x)) calc(1.09 * var(--fill-y)); transform-origin:98.26% 50%;
+    scale:calc(var(--door-zoom,1.09) * var(--fill-x)) calc(var(--door-zoom,1.09) * var(--fill-y)); transform-origin:98.26% 50%;
   }
 }
 /* 08 / The caption is in front of both photographs, even mid-switch. */
@@ -432,7 +459,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 }
 .inset-photo { position:relative; width:100%; aspect-ratio:1; border-radius:50%; overflow:hidden; }
 .inset-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-.inset-photo img + img { opacity:0; }
+.inset-photo img + img { clip-path:inset(0 100% 0 0); }
 .inset-badge {
   position:absolute; top:255px; left:8px; width:268px; height:63px;
   background:#16130f; border-radius:40px; display:flex; align-items:center; justify-content:center;
@@ -447,15 +474,20 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 #voice-control .photo-inset { --dot-x:146px; --jump:-125px; }
 #voice-control .inset-badge .copy + .copy { left:164px; }
 @media (prefers-reduced-motion:no-preference) {
-  /* Hold each pose, then blend for 576 ms. The base photo stays opaque. */
+  /* The second photo is revealed from the left, then cleared from the left.
+     Both images stay still under the circular mask, as in Camera. */
+  @keyframes inset-wipe {
+    0%,34% { clip-path:inset(0 100% 0 0); }
+    50%,84% { clip-path:inset(0); }
+    100% { clip-path:inset(0 0 0 100%); }
+  }
   @keyframes inset-switch {
     0%,34%,100% { opacity:var(--first,0); }
     50%,84% { opacity:var(--second,1); }
   }
-  .entered .inset-photo img + img,
-  .entered .inset-badge::before, .entered .inset-badge::after {
-    animation:inset-switch 3.6s ease-in-out .85s infinite;
-  }
+  .entered .photo-inset { --cycle:3.6s ease-in-out .85s infinite; }
+  .entered .inset-photo img + img { animation:inset-wipe var(--cycle); }
+  .entered .inset-badge::before, .entered .inset-badge::after { animation:inset-switch var(--cycle); }
   .entered .inset-badge::before { --first:1; --second:0; }
 }
 @media (aspect-ratio > 28/25) and (max-height:750px) {

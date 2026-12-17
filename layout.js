@@ -2,10 +2,17 @@
 // portrait grids supply new centres and physical pixel sizes, not a crop.
 (() => {
   const stage=document.querySelector('.stage');
-  const layout=window.SenseLayout={resize};
+  const layout=window.SenseLayout={resize,pads:{}};
   const cards=[...stage.querySelectorAll('[data-select-kit]')];
   const original=new Map();
   const variable=(name,value)=>stage.style.setProperty('--'+name,value+'px');
+  // Coordinates are shared with the 1920 × 1080 door photograph. Keep a
+  // margin inside its visible crop even when the display is wider than 2:1.
+  function doorFrame(visibleHeight){
+    const inset=540-visibleHeight*.475;
+    variable('door-frame-top',Math.max(78,inset));
+    variable('door-frame-bottom',Math.max(84,inset));
+  }
   function set(node,name,value){
     if(!original.has(node))original.set(node,new Map());
     const saved=original.get(node);
@@ -77,6 +84,11 @@
     Object.assign(layout,{mobile,phone,w,h,sx,sy,scale});
     optics(w,h,scale);
     if(!mobile){
+      // Remove the extra magnification before cropping the scanner.
+      const cover=Math.max(sx,sy);
+      layout.doorZoom=Math.max(1,Math.min(1.09,h*.95/(924*cover)));
+      stage.style.setProperty('--door-zoom',layout.doorZoom);
+      doorFrame(h/(cover*layout.doorZoom));
       for(const [node,values] of original)for(const [name,value] of values){
         if(value==null)node.removeAttribute(name);else node.setAttribute(name,value);
       }
@@ -99,6 +111,7 @@
     const demoH=h*pick(.2891,.3457);
     const doorTop=h*pick(.08294,.07617);
     const doorH=h*pick(.43507,.5168),doorScale=Math.max(doorH/1080,w/1920);
+    doorFrame(doorH/doorScale);
     const doorX=(w-1920*doorScale)*pick(.7005,.9395);
     const doorY=doorTop+(doorH-1080*doorScale)/2;
     const slot=(x,y,size)=>[x/sx,y/sy,size/scale];
@@ -127,20 +140,18 @@
     leaders('alignment',[[...px(1087,555),right,dockY-dockSize*pick(.495,.245)],[...px(1026,794),right,dockY+dockSize*.472]],w,h);
     leaders('charging',[[...px(1042,375),right,dockY-dockSize*.369],[...px(1104,807),right,dockY+dockSize*.472]],w,h);
     // Portrait crops and callouts are in the same photograph coordinate system.
-    for(const [id,p,t] of [
-      ['spatial-audio',[1146,645,-420,-2,642],[1484,835,-413,-15,819]],
-      ['voice-control',[1194,672,-448,-29,642],[1553,874,-451,-46,791]],
-      ['bone-conduction',[1125,633,-409,-19,601],[1463,823,-401,-24,791]],
-      ['open-ear',[1213,683,-474,-40,642],[1577,888,-411,-52,791]]
+    // Pad centre and width are fractions of each uncropped photograph.
+    for(const [id,p,t,[mx,my,mw]] of [
+      ['spatial-audio',[1146,645,-420,-2,642],[1484,835,-413,-15,819],[.525,.495,.0395]],
+      ['voice-control',[1194,672,-448,-29,642],[1553,874,-451,-46,791],[.5265,.491,.0375]],
+      ['bone-conduction',[1125,633,-409,-19,601],[1463,823,-401,-24,791],[.5245,.494,.04]],
+      ['open-ear',[1213,683,-474,-40,642],[1577,888,-411,-52,791],[.5255,.49,.0365]]
     ]){
       const [pw,ph,left,top,cut]=pick(p,t),rh=pick(844,1024),rw=pick(390,768);
       const n=document.getElementById(id);
       const f=Math.max(w/pw,h/rh),x=w/2+(left+pw/2-rw/2)*Math.min(f,w/rw)-pw*f/2;
       for(const [key,v] of Object.entries({pw:pw*f,ph:ph*f,px:x,py:top*f,cut:h*cut/rh}))n.style.setProperty('--'+key,v+'px');
-      if(id==='spatial-audio'){
-        // Measured centre and width of the contact pad in the source portrait.
-        layout.pad={x:x+pw*f*.525,y:(top+ph*.495)*f,width:pw*f*.0395};
-      }
+      layout.pads[id]={x:x+pw*f*mx,y:(top+ph*my)*f,width:pw*f*mw};
     }
   }
 })();
