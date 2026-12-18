@@ -1395,10 +1395,13 @@
   let heroDirty=true,heroPose,drawSignal,streetPrimed=false,labels;
   // Only the scan and counter run at 2×. At 100% the hero takes over
   // at 1×, including the crossfade, waves, type and navigation.
-  const loaderRate=2, loaderEnd=12000;
+  const loaderRate=2, loaderEnd=12000, labelEntrance=150;
+  let signalTimeout;
   function playIntro(now){
     if(!introStart)introStart=now;
-    const elapsed=Math.max(0,now-introStart);
+    // Reveal the labels, then pause the mobile clock until the points can be drawn.
+    const waiting=layout.mobile && !drawSignal;
+    const elapsed=Math.min(Math.max(0,now-introStart),waiting ? labelEntrance : Infinity);
     const afterLoad=elapsed-loaderEnd/loaderRate;
     const ms=afterLoad<0 ? elapsed*loaderRate : loaderEnd+afterLoad;
     const q=(start,end)=>smooth(between(ms,start,end));
@@ -1451,9 +1454,10 @@
     }
     if(ms>=15000){finishIntro();return;}
     stage.dataset.current='preloader';
-    schedule();
+    if(!waiting || elapsed<labelEntrance)schedule();
   }
   function finishIntro(){
+    clearTimeout(signalTimeout);
     if(!location.hash || location.hash==='#hero'){
       if(!reduced.matches)shots.primeTurn();
       bufferWalk();
@@ -1629,7 +1633,14 @@
   if(reduced.matches || location.hash || scrollY>2){finishIntro();if(location.hash)go(location.hash.slice(1));}
   else {
     document.documentElement.style.overflow='hidden';
-    window.SenseSignal(cloud).then(draw=>{if(intro)drawSignal=draw;}).catch(()=>{
+    signalTimeout=setTimeout(()=>{if(intro && !drawSignal)finishIntro();},9000);
+    window.SenseSignal(cloud).then(draw=>{
+      clearTimeout(signalTimeout);
+      if(!intro)return;
+      drawSignal=draw;
+      if(layout.mobile && introStart)introStart=Math.max(introStart,performance.now()-labelEntrance);
+      schedule();
+    }).catch(()=>{
       // Offline or failed transfer: never lock the page behind an empty intro.
       if(intro)finishIntro();
     });
