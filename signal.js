@@ -59,7 +59,8 @@ window.SenseSignal = async function (canvas) {
     }
     ctx.setTransform(canvas.width/w,0,0,canvas.height/h,canvas.width/2,canvas.height/2);
     ctx.clearRect(-w/2,-h/2,w+1,h+1);
-    const arch=Math.min(sy,sx*1.62), type=Math.min(sx*(layout.mobile?1.11:1),sy);
+    // Fit the full height of the station. Crop its sides without stretching the clock.
+    const arch=layout.mobile?sy:Math.min(sy,sx*1.62), type=Math.min(sx*(layout.mobile?1.11:1),sy);
     const k=pose[2]*scale*78/1953, centerX=pose[3]*sx-w/2,centerY=pose[4]*sy-h/2;
     let orange=false;
     ctx.fillStyle='#fff';

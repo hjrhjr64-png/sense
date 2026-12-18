@@ -39,7 +39,11 @@
   function optics(w,h,scale){
     const stacked=w/h<=1.46, narrow=w/h<=.62;
     const gap=Math.min(w*.037,h*.037037);
-    const photoH=stacked?Math.min(h*(narrow?.51:.59),w*.87):h;
+    // A wrapped depth title needs space above the mode label on short phones.
+    // All three spectra and the particle pass use this same image rectangle.
+    const minCard=layout.mobile && layout.phone && !narrow ? (w<390?258:222) : 0;
+    const photoH=stacked?Math.min(h*(narrow?.51:.59),w*.87,
+      Math.max(w*9/16,h-gap-minCard)):h;
     // Both wheels fit between 9.8% and 61.9% of each source photograph.
     const photoW=Math.max(w,photoH*16/9);
     const room=w-gap-.526*photoW-.068*h;

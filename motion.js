@@ -490,12 +490,15 @@
     const size=pad?pad.width/(82*layout.scale):1;
     const cx=pad?mix(pad.x/layout.sx,960,fit):960;
     const cy=pad?mix(pad.y/layout.sy,540,fit):540;
-    const width=shots.sample(u,aperture.width)*mix(inkX*size,1,fit);
+    // Close the sides before the last corners to avoid thin remnants of dark hair.
+    const wrap=layout.mobile && previous ? smooth(between(t,.54,.75)) : 0;
+    const width=mix(shots.sample(u,aperture.width)*mix(inkX*size,1,fit),1920+4/layout.sx,wrap);
+    if(wrap)paint(previous.firstElementChild,'opacity',1-wrap);
     const height=shots.sample(u,aperture.height)*mix(inkY*size,1,fit);
     const radius=shots.sample(u,aperture.radius)*mix(size,1,fit);
     // Even on an immediate reversal no unmasked headline can leak through.
     if(t<end)paint(scene.querySelector('[data-name^="Посадка /"]'),'visibility','hidden');
-    paint(scene,'clip-path',roundedWindow(cx,cy,width,height,0,radius*inkX,radius*inkY));
+    if(t<end)paint(scene,'clip-path',roundedWindow(cx,cy,width,height,0,radius*inkX,radius*inkY));
   }
   const bg=layer(byId('city'),'634:13055'),street=layer(byId('city'),'634:13056');
   // One 2×4 stream supplies the surrounding tiles. The center stays independent
@@ -863,6 +866,7 @@
       portrait(b,t,.13,.955,a);return;
     }
     if(b.id==='fits'){
+      if(layout.mobile)paint(a.querySelector('.portrait-copy'),'opacity',1-smooth(between(t,0,.18)));
       const slide=smooth(between(t,0,1));
       translate(b,1920*(1-slide),0);translate(a,-1920*slide,0);
       return;
@@ -911,7 +915,9 @@
       paint(a,'scale',pose.scale);
       translate(a,0,pose.y);
       if(!pose.alpha)paint(a,'visibility','hidden');
-      translate(layer(b,'807:29279'),(layout.mobile?1920:960)*remaining,0);
+      const form=layer(b,'807:29279');
+      if(layout.mobile)paint(form,'translate','0 '+(100*remaining)+'%');
+      else translate(form,960*remaining,0);
       if(!layout.mobile)translate(layer(b,'807:29278'),480*remaining,0);
       return;
     }

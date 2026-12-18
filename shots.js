@@ -59,8 +59,9 @@
   }
   function portPose(){
     if(!L.mobile)return poses['usb-c'];
-    const macro=L.h*(L.phone?.744:.76)/L.scale;
-    return [360,-38,Math.min(Math.max(L.w*1.13/36,L.h*.017)/L.scale,macro/36.8),960,466,0,0,-22,0,0];
+    // Both adjacent moves share the same close-up of the charging edge.
+    const unit=Math.min(Math.max(L.w*1.13/36,L.h*.017),L.h*.76/36.8);
+    return [360,-38,unit*(L.phone?1.27:1.21)/L.scale,960,L.phone?542:630,0,0,-22,0,0];
   }
   const lensOpen=[.82,.96];
   function optics(a,t,manual){
@@ -240,7 +241,7 @@
     const s=pullback;
     const lensY=sample(j/7,s.lensY);
     const fit=Math.max(L.sx,L.sy)/L.scale;
-    const large=L.mobile?Math.min(L.w*.78/36,L.h*.69/52)/L.scale:11.9*1.36;
+    const large=L.mobile?Math.min(L.w*.595/36,L.h*.524/52)/L.scale:11.9*1.36;
     const k=mix(fit,large/(11.9*1.36),ease(progress(j,1,10)));
     const z=sample(j/10,s.size)-.36*p;
     const unit=11.9*k*z;
@@ -249,7 +250,7 @@
     const dy=p? -sample(p,s.dy)*off : sample(j/10,centres)-540;
     return {p,unit,cx:960-480*p-dx*k*L.scale/L.sx,cy:540+dy*k*L.scale/L.sy,
       alpha:sample(j/8,s.alpha),backdrop:sample(j/3,s.backdrop),
-      slide:L.mobile?ease(progress(p,.27,1)):p,
+      slide:L.mobile?ease(progress(p,0,.92)):p,
       scale:sample(j/8,s.scale),y:(lensY-540)*k*L.scale/L.sy};
   }
   const accessories=['fore','rear'].map(name=>({name,y:-1,from:-1,to:-1,delay:0}));
@@ -272,7 +273,7 @@
   function demo(t,angle){
     phase=angle;
     if(pointer?.handle)pointer.handle.yaw=pointer.yaw+pointer.dx-pointer.sign*phase;
-    const {p:travel,unit,cx,cy}=demoPose(t);
+    const {p:travel,unit,cx,cy,slide}=demoPose(t);
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const time=performance.now()-kitStart;
     const u=still?1:ease(progress(time,0,650));
@@ -290,13 +291,13 @@
     const tilt=travel*(12+handles.clip.pitch);
     if(L.mobile){
       const k=Math.min(L.demoH/244,L.w/390)/L.scale;
-      // Lift clear of the mobile title while it is still off screen.
-      const rise=ease(progress(travel,0,.54));
+      // The form edge and the clip advance on a single vertical track.
+      const rise=slide;
       const top=mix(cy,L.demoH*.5/L.sy,rise);
       // Clear space for the widest view of the rotating rear band as it enters.
       const split=ease(progress(lift,0,.72));
       const ox=960+(cx-960+480*travel)*(1-travel)-555*split*travel;
-      const scissor=[0,0,1920,mix(1080,L.demoH/L.sy,travel)];
+      const scissor=[0,0,1920,mix(1080,L.demoH/L.sy,rise)];
       for(const [i,band] of accessories.entries()){
         if(!travel||band.y<=-.999)continue;
         studio.draw({parts:[[band.name]],cx:1280,cy:top+band.y*L.demoH*1.06/L.sy,unit:1.04*k*travel,
@@ -362,8 +363,8 @@
       const pose=spline(tracks[a],q);
       if(L.mobile){
         const {phone,h,w,scale,sy}=L;
-        const macro=h*(phone?.744:.76)/scale;
-        const close=[960,405,macro/14.8],open=[925,422,macro/62];
+        const close=[960,phone?392:412,h*(phone?.725:.765)/scale/14.8];
+        const open=[925,phone?391:401,h*(phone?.76:.81)/scale/62];
         const port=portPose(),usb=[port[3],port[4],port[2]];
         const middle=[960,540,Math.min(w*.70/36,h*.59/52)/scale];
         let start=close,end=close,u=q;
@@ -377,8 +378,9 @@
             a==='voice-button'?1-ease(progress(t,.14,.31)):0;
           const frame=side*(1-ease(Math.min(1,Math.abs(dragAngle*manual)/15)));
           if(frame)sc.clipPath='inset(0 '+(Math.max(0,50-5.06*pose[2]*scale/w*100)*frame)+'% 0 0)';
-          if(veil>0){
-            const edge=114-40*veil;
+          const shade=a==='spring-clip'?0:a==='voice-button'?veil*(1-u):veil;
+          if(shade>0){
+            const edge=114-40*shade;
             sc.maskImage='linear-gradient(black '+(edge-14)+'%,transparent '+edge+'%)';
           }
         }
@@ -386,7 +388,7 @@
       if(a==='city'){
         // A single locked front pose until the entire forecast has gone.
         const first=openingPose(1)[2];
-        const last=L.mobile?L.h*(L.phone?.744:.76)/L.scale/14.8:poses['main-button'][2];
+        const last=L.mobile?L.h*(L.phone?.725:.765)/L.scale/14.8:poses['main-button'][2];
         pose[2]=first*Math.pow(last/first,q);
       }
       body(pose,{yaw:dragAngle*manual,pitch:dragPitch*manual});
