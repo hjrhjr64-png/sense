@@ -461,13 +461,6 @@
     const u=between(t,start,end);
     // Start on the physical contact, then fit the actual viewport.
     const fit=smooth(between(u,1/6,5/6));
-    // Narrow crops place the pads at different heights. Match both centres
-    // until the aperture opens, then settle into the next photo's own crop.
-    if(pad && previous && fit<1){
-      const target=layout.pads[scene.id];
-      const photo=scene.querySelector('[data-name$=" fit"] > div');
-      translate(photo,(pad.x-target.x)*(1-fit)/layout.sx,(pad.y-target.y)*(1-fit)/layout.sy);
-    }
     const size=pad?pad.width/(82*layout.scale):1;
     const cx=pad?mix(pad.x/layout.sx,960,fit):960;
     const cy=pad?mix(pad.y/layout.sy,540,fit):540;

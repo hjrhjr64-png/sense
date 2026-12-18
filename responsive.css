@@ -176,7 +176,7 @@
   }
   [data-name^="Посадка /"] { width:100% !important; height:100% !important; }
   .portrait-copy {
-    top:calc(var(--cut) + 2.34%) !important; left:var(--g); width:calc(100% - 2*var(--g)); height:auto;
+    top:calc(var(--copy-cut) + 2.34%) !important; left:var(--g); width:calc(100% - 2*var(--g)); height:auto;
     display:grid; gap:calc(15 * var(--u));
   }
   .portrait-copy > * { position:static !important; width:auto !important; transform:none !important; }
@@ -226,7 +226,7 @@
   .stage :is([data-layer="756:8886"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) { top:8.06% !important; gap:calc(12 * var(--u)) !important; }
   :is([data-layer="780:26024"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) > p:last-child { font-size:var(--body) !important; }
   .photo-inset { display:none; }
-  .portrait-copy { top:calc(var(--cut) + 3.8%) !important; }
+  .portrait-copy { top:calc(var(--copy-cut) + 3.8%) !important; }
   #fits > div > p:nth-of-type(-n+2) { line-height:20px !important; }
   #fits > div > p:nth-of-type(3) {
     top:calc(var(--top) + 20px + min(var(--g),20px)) !important;
@@ -343,7 +343,7 @@
 @media (max-aspect-ratio:28/25) and (max-height:700px) {
   .hardware-copy { top:76%; }
   #usb-c .hardware-copy { top:71%; }
-  .portrait-copy { top:calc(var(--cut) + 1.8%) !important; gap:8px; }
+  .portrait-copy { top:calc(var(--copy-cut) + 1.8%) !important; gap:8px; }
   .messages > div { padding-block:6px; }
   #dialogue-1 .messages { top:calc(var(--doorTop) + var(--doorH) + 10px); gap:5px; }
   #faq .faq-list { bottom:14.25%; }

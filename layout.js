@@ -139,19 +139,21 @@
     leaders('dock',[[...px(1112,454),right,dockY-dockSize*.367],[...px(864,540),gap*2,dockY+dockSize*.355]],w,h);
     leaders('alignment',[[...px(1087,555),right,dockY-dockSize*pick(.495,.245)],[...px(1026,794),right,dockY+dockSize*.472]],w,h);
     leaders('charging',[[...px(1042,375),right,dockY-dockSize*.369],[...px(1104,807),right,dockY+dockSize*.472]],w,h);
-    // Portrait crops and callouts are in the same photograph coordinate system.
-    // Pad centre and width are fractions of each uncropped photograph.
-    for(const [id,p,t,[mx,my,mw]] of [
-      ['spatial-audio',[1146,645,-420,-2,642],[1484,835,-413,-15,819],[.525,.495,.0395]],
-      ['voice-control',[1194,672,-448,-29,642],[1553,874,-451,-46,791],[.5265,.491,.0375]],
-      ['bone-conduction',[1125,633,-409,-19,601],[1463,823,-401,-24,791],[.5245,.494,.04]],
-      ['open-ear',[1213,683,-474,-40,642],[1577,888,-411,-52,791],[.5255,.49,.0365]]
+    // Keep the contact pad centred in the photo, independent of the copy below.
+    // Pad coordinates and width are measured on the 2880 × 1621 source images.
+    const portraitScale=h/pick(844,1024),cut=pick(642,791)*portraitScale;
+    for(const [id,photoHeight,copyStart,mx,my,mw] of [
+      ['spatial-audio',pick(652,835),pick(642,819),1512,804,114],
+      ['voice-control',pick(672,874),pick(642,791),1516,797.5,108],
+      ['bone-conduction',pick(652,823),pick(601,791),1511,803,115],
+      ['open-ear',pick(683,888),pick(642,791),1514.5,796,105]
     ]){
-      const [pw,ph,left,top,cut]=pick(p,t),rh=pick(844,1024),rw=pick(390,768);
       const n=document.getElementById(id);
-      const f=Math.max(w/pw,h/rh),x=w/2+(left+pw/2-rw/2)*Math.min(f,w/rw)-pw*f/2;
-      for(const [key,v] of Object.entries({pw:pw*f,ph:ph*f,px:x,py:top*f,cut:h*cut/rh}))n.style.setProperty('--'+key,v+'px');
-      layout.pads[id]={x:x+pw*f*mx,y:(top+ph*my)*f,width:pw*f*mw};
+      const f=Math.max(photoHeight*portraitScale/1621,w/(2*(2880-mx)));
+      const x=w/2,y=cut/2;
+      const crop={pw:2880*f,ph:1621*f,px:x-mx*f,py:y-my*f,cut,'copy-cut':copyStart*portraitScale};
+      for(const [key,v] of Object.entries(crop))n.style.setProperty('--'+key,v+'px');
+      layout.pads[id]={x,y,width:mw*f};
     }
   }
 })();
