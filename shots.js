@@ -97,7 +97,7 @@
   function openingPose(t){
     const u=progress(t,.12,.365), q=ease(u);
     const unit=L.mobile?mix(L.hero[2],Math.min(L.w*.70/36,L.h*.59/52)/L.scale,q):sample(u,opening.zoom)/78;
-    const x=L.mobile?960:sample(u,opening.x);
+    const x=L.mobile?mix(L.hero[0],960,q):sample(u,opening.x);
     const y=L.mobile?mix(L.hero[1],540,q):540+(sample(u,opening.y)-540)*L.scale/L.sy;
     return [sample(u,opening.az),sample(u,opening.el),unit,x,y,0,1.8*(1-q),0,0,0];
   }
@@ -145,7 +145,7 @@
     place(backup,end,end[2]*1088/11.6);
     return pose;
   }
-  function dock(t,phase,scissor,offsetY=0){
+  function dock(t,phase,scissor){
     let h=145;
     let a=-1,el=89,unit=1030/88,focus=[0,4,3];
     if(phase==='approach'){
@@ -160,7 +160,8 @@
     const parts=[['dock']];
     if(phase==='seat'||(phase==='approach'&&t>.49))parts.push(['clip',[0,4,h]]);
     const [cx,cy,k]=L.mobile?L.dock:[960,540,1];
-    studio.draw({parts,cx,cy:cy+offsetY,unit:unit*k,az:a,el,focus,scissor});
+    const y=phase==='seat'?cy:mix(540,cy,ease(progress(t,0,.49)));
+    studio.draw({parts,cx,cy:y,unit:unit*k,az:a,el,focus,scissor});
   }
   function bandYaw(time){return time+(dragScene==='fits'?dragAngle:0);}
   function bands(time,spread=0,x=0,offsetY=0){
@@ -410,7 +411,7 @@
     else if(a==='fits'){
       if(L.scrollFits){
         const edge=1080*(1-t);
-        if(t)dock(0,'top',[0,edge,1920,1080-edge],edge);
+        if(t)dock(0,'top',[0,edge,1920,1080-edge]);
         bands(angle,0,0,-1080*t);
       }else{
         const width=1920*ease(progress(t,0,.80));

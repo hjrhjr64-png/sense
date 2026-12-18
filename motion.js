@@ -71,13 +71,17 @@
   }
   const frameCopy='.optics,#spatial-audio,#voice-control,#bone-conduction,#open-ear';
   const fitsCue=cues.find(([id])=>id==='fits');
-  // Keep the stop at the deep link. One viewport of input then moves
-  // both cards and the dock exactly one viewport on a touch layout.
+  const dockCue=cues.find(([id])=>id==='dock');
+  // One viewport slides both cards over a fixed cradle. Reserve the
+  // beginning of the next step for the copy, keeping later anchors intact.
   function fitTimeline(){
     layout.scrollFits=layout.compact||matchMedia('(pointer:coarse)').matches;
     const step=sceneMap.get('fits');
     const hold=layout.scrollFits ? .04 : fitsCue[1],travel=layout.scrollFits?1:fitsCue[2];
     if(step.hold===hold && step.travel===travel)return;
+    const dock=sceneMap.get('dock'),pause=layout.scrollFits ? .24 : 0;
+    dock.hold=dockCue[1]+pause;
+    dock.travel=dockCue[2]-pause;
     const delta=hold+travel-step.hold-step.travel;
     step.hold=hold;step.travel=travel;
     for(const next of steps)if(next.start>step.start)next.start+=delta;
@@ -300,14 +304,20 @@
     track.last=stamp;
     // A previous scene coming back from behind a panel is already composed.
     if(reduced.matches || (entering && scene===currentBase && reversing) ||
-        (layout.scrollFits && scene.id==='dock'))track.time=goal;
+        (layout.scrollFits && scene.id==='dock' && !ready))track.time=goal;
     else if(!lastVisible.has(scene))track.time=0;
     else track.time+=clamp(goal-track.time,-dt*2,dt);
     // On a brisk pass finish the callouts within the still range.
     // Mouse, touch and keyboard remain free to reverse at any point.
     if(ready && scene===currentBase && scene.querySelector('.dock-details')){
       const step=sceneMap.get(scene.id);
-      track.time=Math.max(track.time,track.end*smooth(between(displayed,step.start,step.start+step.hold)));
+      const locate=layout.scrollFits && scene.id==='dock';
+      const span=locate?step.hold*.75:step.hold;
+      track.time=Math.max(track.time,track.end*smooth(between(displayed,step.start,step.start+span)));
+      if(locate && track.time<track.end){
+        const alpha=smooth(track.time/track.end);
+        for(const label of scene.querySelectorAll(':scope > p,.dock-progress > *'))paint(label,'opacity',alpha);
+      }
     }
     if(ready && scene===currentBase && scene.id in rotationLabels){
       const step=sceneMap.get(scene.id);
@@ -676,7 +686,7 @@
   const ember=['#ff590f','#ff7028','#ff8542','#ff995c','#ffae79','#ffc094','#ffd1ae','#ffe0c8','#fff0e4','#fff'];
   function scanDoor(context,t){
     const {mobile,sx:ax,sy:ay,doorScale,doorX,doorY,doorZoom}=layout;
-    const k=mobile?Math.max(1,layout.hero[2]/11.6):1;
+    const k=mobile?Math.max(1,layout.doorSpread/11.6):1;
     const leaving=t<.58;
     for(let i=0;i<samples.length;i++){
       const d=samples[i];
@@ -859,10 +869,13 @@
     }
     if(a.id==='fits'){
       if(layout.scrollFits){
+        // Only the foreground moves. The canvas clips the stationary
+        // model at the same edge as the opaque cards covering the poster.
+        paint(a,'z-index',3);
         translate(a,0,-1080*t);
-        translate(b,0,1080*(1-t));
-        // Keep the dock labels above the shared WebGL surface.
-        paint(b,'z-index',5);
+        for(const child of b.children){
+          if(!child.hasAttribute('data-poster'))paint(child,'visibility','hidden');
+        }
         return;
       }
       if(t>=.8){
@@ -1333,7 +1346,8 @@
     // Never suspend an input animation while a photo is decoding.
     prepareImages(a.node);
     resetVisible();
-    const active=(reduced.matches?t>=.5:t>.55)?b:a;
+    const coveringDock=layout.scrollFits && a.id==='fits' && !reduced.matches;
+    const active=(reduced.matches?t>=.5:!coveringDock && t>.55)?b:a;
     const same=a.node===b?.node;
     currentBase=a.node;
     if(position!==previousPosition)reversing=position<previousPosition;
@@ -1343,7 +1357,7 @@
     if(a.id==='main-button')a.node.querySelector('.front-backup').hidden=true;
     if(b && t>0 && !same){
       show(b.node,2,active===b);prepareCopy(b.node);
-      const gate=layout.scrollFits && b.id==='dock'?0:(entrances[b.id]??1);
+      const gate=coveringDock?1:(entrances[b.id]??1);
       reverseLimit=between(t,Math.max(0,gate-.44),gate);
       reveal(b.node,t>=gate||reduced.matches);
       transition(a.node,b.node,t);

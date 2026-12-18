@@ -127,8 +127,13 @@
     const unit=Math.max(pick(.81,.8),u);
     variable('u',unit);variable('g',gap);
     variable('vh',h/100);variable('vw',w/100);
-    const heroH=Math.min(h*pick(.38,.456),w*pick(.823,.607));
-    const heroY=h*pick(.404,.438);
+    // Pose 249 in the two Hero frames. The scan, metal and live camera
+    // use the same square, including the part cropped below the viewport.
+    const heroSize=Math.min(w*pick(670/390,1216/768),h*pick(.84,1216/1024));
+    const heroX=w/2-heroSize*pick(5/670,10/1216);
+    // Leave room for a third line of body text on short phones.
+    const heroY=h*pick(673/844,834/1024)+Math.max(0,540-h)*.24;
+    const doorSpread=Math.min(h*pick(.38,.456),w*pick(.823,.607))/(52*scale);
     const dockSize=Math.min(h*pick(.531,.651),w*pick(1.149,.868));
     const dockY=h*pick(.562,.554);
     const soundSize=Math.min(w*pick(1.072,.988),h*pick(.495,.741));
@@ -151,24 +156,27 @@
     const kitSize=Math.min((w-2*gap)*pick(.418,.387),kitH*pick(.702,1.04));
     for(const [key,value] of Object.entries({kitStart,kitH,kitStep,kitX,kitY,kitSize}))variable(key,value);
     Object.assign(layout,{u,unit,gap,doorX,doorY,doorScale,doorH,doorTop,demoH,
-      hero:pose(heroY,heroH/52),dock:pose(dockY,dockSize/1030),
+      hero:slot(heroX,heroY,heroSize/78),doorSpread,dock:pose(dockY,dockSize/1030),
       sound:pose(soundY,soundSize/1180),
       kits:[0,1,2].map(i=>slot(gap+kitX,kitStart+[1,0,2][i]*kitStep+kitY,
         kitSize*(i===1?.79/435:1/560)))
     });
-    for(const [key,value] of Object.entries({heroH,heroY,dockSize,dockY,soundSize,soundY,demoH,doorX,doorY,doorH,doorTop}))variable(key,value);
+    for(const [key,value] of Object.entries({heroSize,heroY,dockSize,dockY,soundSize,soundY,demoH,doorX,doorY,doorH,doorTop}))variable(key,value);
     stage.style.setProperty('--door-s',doorScale);
     // Keep the address under the sign, inset from the edge on narrow crops.
     const tagRight=Math.min(w-gap,doorX+1568*doorScale+pick(69.5,81));
     variable('tag-right',(tagRight-doorX)/doorScale);
     const xEnd=Math.min(1572,(tagRight-doorX-12)/doorScale);
     set(stage.querySelector('.tag.address path'),'d','M1572 576V596L'+xEnd+' 615');
-    stage.style.setProperty('--hero-scale',heroH/605);
     stage.style.setProperty('--ring-scale',soundSize/1180);
     stage.style.setProperty('--door-label',1/doorScale);
     stage.style.setProperty('--rhythm',Math.min(1,(w-2*gap)/386));
-    const ox=w/2,px=(x,y)=>[ox+(x-960)*dockSize/1030,dockY+(y-540)*dockSize/1030];
-    leaders('dock',[[...px(1112,454),dockY-dockSize*.367],[...px(864,540),dockY+dockSize*.355]],w,h,gap);
+    // The top view stays in the centre. The following tilted view
+    // reserves room above the cradle for the descending clip.
+    const ox=w/2,px=(x,y,cy=dockY)=>[ox+(x-960)*dockSize/1030,cy+(y-540)*dockSize/1030];
+    // Clear the title block even on nearly square tablets.
+    const guideTop=Math.max(h/2-dockSize*.367,h*pick(.0806,.109)+128);
+    leaders('dock',[[...px(1112,454,h/2),guideTop],[...px(864,540,h/2),h/2+dockSize*.355]],w,h,gap);
     // On phones, route the top callout around the camera glass.
     const alignTop=dockY-dockSize*pick(.495,.245);
     const bend=phone?[ox+dockSize*.27,alignTop+dockSize*.075]:null;

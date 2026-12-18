@@ -4,7 +4,7 @@
 }
 
 /* Let the two masks share the same typographic baseline, including while counting. */
-.loading-progress { display:contents; }
+.loading-progress,.hero-copy { display:contents; }
 @media (max-aspect-ratio:28/25), (width < 1200px) {
   .lens-card { --lens-mono:var(--mono); --lens-title:var(--title); --lens-body:var(--body); }
   #preloader .loading-progress {
@@ -35,6 +35,11 @@
 #fits [data-name^="Графика"] { top:calc(var(--bandY) - 505px) !important; }
 #charging [data-layer="769:1293"] .copy-mask { clip-path:inset(-.16em -.1em -.24em); }
 
+@media (max-aspect-ratio:28/25) and (height < 640px) {
+  #hero .hero-copy { gap:10px; }
+  .stage[data-layout=phone] #hero .hero-copy { top:max(66px,13%); }
+  .stage[data-layout=phone] #hero .hero-description { letter-spacing:-.03em; }
+}
 /* When the menu returns on reverse scroll, keep the angle and title readable. */
 @media (max-aspect-ratio:28/25) and (max-width:499px) {
   #fits.is-visible ~ .floating-header nav { translate:calc(50vw - 50% - var(--g)) 0; }
@@ -90,12 +95,35 @@
   #preloader [data-layer="655:13108"] { left:var(--g) !important; top:var(--top) !important; gap:8px !important; }
   #preloader [data-layer="634:12834"] { left:auto !important; right:var(--g); transform:none !important; top:var(--top) !important; }
   .signal-product,.front-backup,.hero-front { scale:none; }
-  .hero-wave { inset:0 var(--g); translate:0 0; top:calc(var(--heroY) - var(--heroH)*.20); bottom:auto; transform:translateY(-50%); }
-  .hero-wave img { scale:none; width:12%; height:auto; }
-  .hero-title,.hero-description { scale:none; left:var(--g); right:var(--g); text-align:center; }
-  .hero-title { bottom:20%; font-size:var(--hero-title); line-height:1.06; white-space:normal; text-wrap:balance; }
-  .hero-description { bottom:auto; top:82%; font-size:var(--body); line-height:1.4; white-space:normal; }
-  .inspect-clip { left:50%; top:var(--heroY); translate:-50% -50%; width:calc(var(--heroH)*.74); height:var(--heroH); }
+  /* Keep the white counter legible on the lower edge of the metal. */
+  #preloader .loading-progress::before {
+    content:""; position:absolute; inset:-70% -30% -50%; pointer-events:none;
+    background:linear-gradient(transparent,rgba(0,0,0,.68) 61%,#000);
+  }
+  .hero-copy {
+    position:absolute; display:flex; flex-direction:column; align-items:center;
+    top:max(88px,14.0625%); left:var(--g); right:var(--g); gap:24px;
+  }
+  .hero-title,.hero-description {
+    position:static; scale:none; text-align:center; white-space:normal; text-wrap:balance;
+  }
+  .hero-title { font-size:var(--hero-title); line-height:56px; }
+  .hero-description { font-size:var(--body); line-height:24px; }
+  .hero-wave {
+    inset:calc(var(--heroY) - var(--heroSize)*.174) 0 auto; translate:0 -50%;
+    --wave:calc(var(--heroSize)*.442);
+    --edge:calc(var(--heroSize)*.218 + 2px);
+    mask-image:linear-gradient(to right,#000 calc(50% - var(--edge)),transparent 0 calc(50% + var(--edge)),#000 0);
+  }
+  .hero-wave img { scale:none; width:var(--wave); height:auto; flex:none; }
+  .hero-wave img:first-child { margin-left:calc(50% - var(--heroSize)*.177 - var(--wave)); }
+  .hero-wave img:last-child { margin-right:calc(50% - var(--heroSize)*.152 - var(--wave)); }
+  .inspect-clip { left:50%; top:var(--heroY); translate:-50% -50%; width:calc(var(--heroSize)*.44); height:calc(var(--heroSize)*.7); }
+  .stage[data-layout=phone] .hero-copy { top:max(80px,17.062%); gap:18px; }
+  .stage[data-layout=phone] .hero-title { line-height:47px; max-width:280px; }
+  .stage[data-layout=phone] .hero-description { line-height:22px; }
+  .stage[data-layout=phone] .hero-wave { --wave:calc(var(--heroSize)*.39); }
+  .stage[data-layout=phone] .hero-wave img:first-child { margin-left:calc(50% - var(--heroSize)*.167 - var(--wave)); }
   .stage .wordmark { left:50% !important; transform:translateX(-50%) !important; width:min(94vw,calc(var(--vh)*70)) !important; top:11.04% !important; }
   .wordmark img { width:100%; height:auto; }
   #demo [role=heading] p { display:inline; }
@@ -226,6 +254,7 @@
   .band-copy > [role=heading] { font-size:var(--title); line-height:1.04; }
   .band-copy > :last-child { width:100%; font-size:var(--body); line-height:1.32; }
   :is(#dock,#alignment,#charging) > [data-poster] { top:var(--dockY) !important; left:50% !important; translate:-50% -50%; width:var(--dockSize) !important; height:var(--dockSize) !important; }
+  #dock > [data-poster] { top:50% !important; }
   .dock-progress { display:grid !important; position:absolute; left:var(--g) !important; right:var(--g); top:auto !important; bottom:var(--g); transform:none !important; grid-template-columns:repeat(3,1fr); padding-bottom:14px; }
   .dock-rail { left:0; top:auto; bottom:0; width:100%; }
   .dock-progress p { position:static !important; width:auto !important; transform:none !important; }
