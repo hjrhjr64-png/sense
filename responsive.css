@@ -225,9 +225,13 @@
 @media (max-aspect-ratio:28/25) and (max-width:599px) {
   .stage :is([data-layer="756:8886"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) { top:8.06% !important; gap:calc(12 * var(--u)) !important; }
   :is([data-layer="780:26024"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) > p:last-child { font-size:var(--body) !important; }
+  .photo-inset { display:none; }
   .portrait-copy { top:calc(var(--cut) + 3.8%) !important; }
-  .portrait-copy > :nth-child(2) { font-size:var(--title) !important; }
-  #fits > div > p:nth-of-type(3) { top:12.32% !important; font-size:28px !important; }
+  #fits > div > p:nth-of-type(-n+2) { line-height:20px !important; }
+  #fits > div > p:nth-of-type(3) {
+    top:calc(var(--top) + 20px + min(var(--g),20px)) !important;
+    font-size:var(--title) !important; line-height:1.04 !important;
+  }
   #fits > div > p:nth-of-type(4) { top:77.5% !important; font-size:16px !important; }
   #kits { --start:15.4%; --row:26.896%; --detail:0%; }
   #kits > [role=heading] { top:7.23% !important; font-size:32px !important; }
@@ -516,6 +520,7 @@
 }
 @media (width < 1200px) and (aspect-ratio > 28/25) and (max-height:510px) {
   .stage { --title:26px; --mono:14px; }
+  .photo-inset { display:none; }
   .hardware-copy { top:38%; }
   .portrait-copy { bottom:28px; gap:5px; width:34vw; }
   .portrait-copy > :nth-child(2) p { display:inline-block; }

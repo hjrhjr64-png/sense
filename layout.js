@@ -104,7 +104,7 @@
     const soundSize=Math.min(w*pick(1.072,.988),h*pick(.495,.741));
     const soundY=h*pick(.448,.458);
     const bandSize=Math.min(w*pick(.9,.607),h*pick(.416,.455));
-    const bandY=h*pick(.194,.209);
+    const bandY=h*pick(.24,.209);
     const demoH=h*pick(.2891,.3457);
     // Keep both jambs and the number plate in the same 1220-unit crop.
     // The scan, contour particles and photo all use this origin.
