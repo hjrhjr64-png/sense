@@ -48,7 +48,7 @@
     if(!L.lens){
       const art=document.querySelector('.optics.is-visible .lens-art');
       const {x,y,width,height}=art.getBoundingClientRect();
-      L.lens={x:x+width/2,y:y+height/2,k:Math.min(width/372,height/566)};
+      L.lens={x:x+width/2,y:y+height/2,k:Math.min(width/350,height/510)};
     }
     return L.lens;
   }

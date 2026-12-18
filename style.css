@@ -382,7 +382,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 .lens-card {
   position:absolute; inset:var(--card-y) var(--card-gap) var(--card-gap) var(--card-x);
   color:var(--ink); padding:0 var(--card-pad);
-  display:grid; grid-template-rows:9.8% 56.6% 1fr 10%; grid-template-columns:100%;
+  display:grid; grid-template-rows:8% 65% 1fr 8%; grid-template-columns:100%;
   font:500 var(--lens-mono)/1.375 "Geist Mono",monospace;
 }
 .lens-head { display:flex; align-items:center; justify-content:space-between; }
@@ -390,22 +390,14 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
   position:relative; border-block:1px solid #10111059;
   container-type:size; min-height:0;
 }
-/* Each transparent poster has a different trim. Place its original projection
-   centre at the same point as the live model, regardless of the raised lens. */
+/* The static renders use the same 360 × 510 projection as lensPose. */
 .lens-art img {
-  --art-scale:min(calc(100cqw / 372),calc(100cqh / 566));
-  --trim-x:256; --trim-y:486; --trim-w:606;
-  position:absolute; scale:none; height:auto;
-  width:calc(var(--trim-w) * .45 * var(--art-scale));
-  left:calc(50% + (4 - var(--trim-x) * .45) * var(--art-scale));
-  top:calc(50% + (1 - var(--trim-y) * .45) * var(--art-scale));
+  position:absolute; scale:none; height:auto; left:50%; top:50%;
+  translate:-50% -50%; width:min(calc(100cqw * 360 / 350),calc(100cqh * 360 / 510));
 }
-#camera .lens-art img { --trim-x:379; --trim-y:452; --trim-w:729; }
-#infrared .lens-art img { --trim-y:522; }
-.lens-info { padding-top:calc(1.14 * var(--card-pad)); }
+.lens-info { padding-top:min(2.4dvh,26px); }
 @media (min-height:851px) and (aspect-ratio > 1.46) {
-  .lens-info p { max-width:17.714em; }
-  #depth .lens-info p { max-width:16.62em; }
+  .lens-info p { max-width:26em; }
 }
 .lens-info h2 { font:500 var(--lens-title)/1.16 Inter,sans-serif; letter-spacing:-.03em; }
 .lens-info p { margin-top:.889em; font:400 var(--lens-body)/1.38889 Inter,sans-serif; letter-spacing:-.01em; }
@@ -416,7 +408,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 }
 .optics .copy-mask, [data-name^="Посадка /"] .copy-mask { clip-path:inset(0 -.1em); }
 @media (max-height:850px) and (aspect-ratio > 28/25) {
-  .lens-card { grid-template-rows:10% minmax(0,1fr) auto 10%; }
+  .lens-card { grid-template-rows:9% minmax(0,1fr) auto 9%; }
   .lens-info { padding-top:2.5dvh; min-height:min(27dvh,230px); }
   .lens-info p { margin-top:.48em; }
 }
@@ -424,7 +416,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
   .optics picture { --photo-position:var(--bike-x) bottom; }
   .optic-field { --drop:var(--land); }
   .lens-card {
-    grid-template-columns:36% 1fr; column-gap:5%; grid-template-rows:21% 1fr 21%;
+    grid-template-columns:40% 1fr; column-gap:5%; grid-template-rows:17% 1fr 17%;
   }
   .lens-head { grid-column:1/-1; border-bottom:1px solid #10111059; }
   .lens-art { grid-row:2/4; border:none; }
@@ -433,7 +425,7 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
   .lens-note { grid-column:2; }
 }
 @media (aspect-ratio <= .62) {
-  .lens-card { grid-template-columns:100%; grid-template-rows:11% minmax(0,1fr) auto 11%; }
+  .lens-card { grid-template-columns:100%; grid-template-rows:10% minmax(0,1fr) auto 9%; }
   .lens-info { min-height:calc(8.35 * var(--lens-body)); }
   .lens-art { grid-row:auto; border-bottom:1px solid #10111059; }
   .lens-note { grid-column:1; }

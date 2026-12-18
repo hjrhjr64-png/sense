@@ -1357,7 +1357,7 @@
   function schedule(){if(!request)request=requestAnimationFrame(update);}
   const loader=byId('preloader'), hero=byId('hero'), cloud=loader.querySelector('canvas');
   const introCounter=layer(loader,'634:12835'), metal=loader.querySelector('.signal-product');
-  const captions=[layer(loader,'655:13108'),...loader.querySelectorAll(':scope > .copy')];
+  const captions=[layer(loader,'655:13108'),...loader.querySelectorAll(':scope > .copy, .loading-progress > .copy')];
   let heroDirty=true,heroPose,drawSignal,streetPrimed=false,labels;
   // Only the scan and counter run at 2×. At 100% the hero takes over
   // at 1×, including the crossfade, waves, type and navigation.

@@ -580,7 +580,9 @@
     for(const [actor,samples] of tracks){
       if(!actor)continue;
       const a=samples[i],b=samples[Math.min(84,i+1)];
-      actor.position.set(mix(a[0],b[0],f),mix(a[1],b[1],f),mix(a[2],b[2],f));
+      // Each stack travels along its own socket normal. The presentation
+      // tracks fan RGB and IR sideways, so keep their assembled X/Z centres.
+      actor.position.set(samples[0][0],mix(a[1],b[1],f),samples[0][2]);
       rotateFrom.fromArray(a,3);rotateTo.fromArray(b,3);
       actor.quaternion.slerpQuaternions(rotateFrom,rotateTo,f);
     }

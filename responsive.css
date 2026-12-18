@@ -3,6 +3,25 @@
   #spatial-audio .portrait-copy > :nth-child(-n+2) { translate:0 64px; }
 }
 
+/* Let the two masks share the same typographic baseline, including while counting. */
+.loading-progress { display:contents; }
+@media (max-aspect-ratio:28/25), (width < 1200px) {
+  #preloader .loading-progress {
+    position:absolute; display:flex; align-items:baseline; justify-content:space-between;
+    left:calc(var(--g) - 5px); right:var(--g); bottom:calc(var(--g) - 13px);
+  }
+  #preloader .loading-progress > .copy { position:static !important; transform:none !important; }
+  #preloader [data-layer="634:12835"] { font-size:144px !important; line-height:148px !important; letter-spacing:-.04em !important; }
+  #preloader [style*="Geist"],#city [style*="Geist"],.stage .hardware-copy > :first-child {
+    font-size:14px !important; line-height:20px !important;
+  }
+  #preloader .copy-rows.mono .copy-line { top:0; }
+}
+@media (max-width:359px) {
+  #preloader [style*="Geist"],#city [style*="Geist"],#kits > p:nth-of-type(-n+2) { letter-spacing:-.06em; }
+  #city [data-layer="656:372"] { letter-spacing:-.075em; }
+}
+
 /* Portrait storyboards 989:3823 and 989:3824. The desktop artwork carries
    inline Figma coordinates. Reset just those coordinates at this breakpoint. */
 .door-key,.scanner.door b { display:none !important; }
@@ -13,7 +32,7 @@
     --top:var(--g); --opt:40.625%; --op:8.594vw; --menu:14px;
   }
   .stage[data-layout=phone] {
-    --mono:13px; --label:14px; --body:16px; --title:34px; --small:12px;
+    --mono:14px; --label:14px; --body:16px; --title:34px; --small:14px;
     --opt:41.11%; --op:var(--g); --menu:10px; --hide-y:-190%;
   }
   .stage .copy-rows { transform:none; margin:0; }
@@ -21,7 +40,7 @@
 
   .stage .portrait-copy > :first-child { font-size:var(--mono) !important; line-height:1.36 !important; }
   .stage [style*="Geist"] { font-size:var(--mono) !important; line-height:1.36 !important; }
-  .stage :is(.hardware-copy > :first-child,.portrait-copy > :first-child,.dock-progress p,#kits [data-select-kit] > p,#demo [type=submit] p,#faq [data-name="Contact us"] p) { font-size:var(--label) !important; }
+  .stage :is(.portrait-copy > :first-child,.dock-progress p,#kits [data-select-kit] > p,#demo [type=submit] p,#faq [data-name="Contact us"] p) { font-size:var(--label) !important; }
   .stage :is(.kit-details [style*="Geist"],#demo [data-kit] p) { font-size:var(--small) !important; }
   .stage :is([data-poster],.dock-details,.photo-details,.projection,.kit-details,.faq-list,.form-content,.portrait-copy,[data-layer="655:13108"]),#faq a,#footer a,#footer [data-name$="· ссылки"] { scale:none; }
   .stage :is(.hardware-tip,[data-name="SENSE / Site header"] > .copy,[data-layer="634:13058"]) { display:none !important; }
@@ -41,15 +60,13 @@
   .compact-links a { font-size:14px; }
   .compact-links a:last-child { width:100%; }
   #preloader [data-layer="655:13108"] { left:var(--g) !important; top:var(--top) !important; gap:8px !important; }
-  #preloader [data-layer="634:12834"],#preloader [data-layer="634:12836"] { left:auto !important; right:var(--g); transform:none !important; top:var(--top) !important; }
-  #preloader [data-layer="634:12836"] { top:auto !important; bottom:var(--top); }
-  #preloader [data-layer="634:12835"] { top:auto !important; bottom:var(--top); left:calc(var(--g)*.75) !important; font-size:160px !important; letter-spacing:-.04em !important; line-height:1 !important; }
+  #preloader [data-layer="634:12834"] { left:auto !important; right:var(--g); transform:none !important; top:var(--top) !important; }
   .signal-product,.front-backup,.hero-front { scale:none; }
   .hero-wave { inset:0 var(--g); translate:0 0; top:calc(var(--heroY) - var(--heroH)*.20); bottom:auto; transform:translateY(-50%); }
   .hero-wave img { scale:none; width:12%; height:auto; }
   .hero-title,.hero-description { scale:none; left:var(--g); right:var(--g); text-align:center; }
   .hero-title { bottom:20%; font-size:clamp(23px,6.6vw,42px); line-height:1.16; }
-  .hero-description { bottom:auto; top:82%; font-size:clamp(12px,3.98vw,20px); line-height:1.4; white-space:normal; }
+  .hero-description { bottom:auto; top:82%; font-size:clamp(14px,3.98vw,20px); line-height:1.4; white-space:normal; }
   .inspect-clip { left:50%; top:var(--heroY); translate:-50% -50%; width:calc(var(--heroH)*.74); height:var(--heroH); }
   .stage .wordmark { left:50% !important; transform:translateX(-50%) !important; width:min(94vw,calc(var(--vh)*70)) !important; top:11.04% !important; }
   .wordmark img { width:100%; height:auto; }
@@ -63,10 +80,9 @@
   #city [data-layer="634:13060"] { left:50% !important; top:0 !important; font-size:min(132px,20vw) !important; line-height:1.06 !important; letter-spacing:-.04em !important; }
   #city [data-name="Caption mask"] { width:100% !important; height:auto !important; top:56% !important; }
   #city [data-layer="634:13062"] { position:static !important; width:90% !important; margin:auto; transform:none !important; font-size:var(--body) !important; line-height:1.34 !important; letter-spacing:-.01em !important; white-space:normal !important; }
-  #city [data-layer="656:370"],#city [data-layer="656:371"] { left:var(--g) !important; top:var(--g) !important; font-size:min(var(--mono),3.7vw) !important; }
-  #preloader [style*="Geist"] { font-size:min(var(--mono),3.65vw) !important; }
+  #city [data-layer="656:370"],#city [data-layer="656:371"] { left:var(--g) !important; top:var(--g) !important; }
   #city [data-layer="656:371"] { left:auto !important; right:var(--g) !important; }
-  #city [data-layer="656:372"] { left:0 !important; right:auto !important; width:100%; text-align:center; font-size:min(var(--mono),3.7vw) !important; top:auto !important; bottom:var(--g); }
+  #city [data-layer="656:372"] { left:0 !important; right:auto !important; width:100%; text-align:center !important; top:auto !important; bottom:var(--g); }
   .hardware-copy { left:var(--g); right:var(--g); width:auto; top:78%; transform:none; }
   .hardware-copy > * { width:auto !important; min-width:0 !important; white-space:normal !important; }
   .hardware-copy > :first-child { margin-bottom:calc(21 * var(--u)); }
@@ -100,7 +116,8 @@
   .messages > div:nth-child(4) { width:min(100%,176 * var(--u)); }
 }
 @media (max-aspect-ratio:28/25) and (max-width:599px) {
-  #preloader [data-layer="634:12835"] { font-size:96px !important; }
+  #preloader .loading-progress { left:calc(var(--g) - 3px); bottom:calc(var(--g) - 8px); }
+  #preloader [data-layer="634:12835"] { font-size:100px !important; line-height:104px !important; }
   #demo [role=heading] p { display:block; }
   #city [data-name="Number mask"] { height:74px !important; top:45.5% !important; }
   #city [data-layer="634:13060"] { font-size:min(68px,19vw) !important; }
@@ -125,7 +142,7 @@
   .messages > div:nth-child(4) { width:min(100%,147 * var(--u)); }
 }
 @media (max-aspect-ratio:28/25) and (max-width:359px) {
-  #dialogue-1 .voice-status { font-size:12px; padding-inline:8px; gap:6px; }
+  #dialogue-1 .voice-status { font-size:14px; padding-inline:8px; gap:6px; }
 }
 @media (max-aspect-ratio:28/25) {
   #sound-map > p,#kits > p:nth-of-type(-n+2),:is(#dock,#alignment,#charging) > p,#fits > div > p:nth-of-type(-n+2),[data-name^="Посадка /"] > p {
@@ -141,7 +158,7 @@
   :is([data-layer="780:26024"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) > p { width:100% !important; font-size:var(--body) !important; line-height:1.35 !important; letter-spacing:-.01em !important; white-space:normal !important; }
   :is([data-layer="780:26024"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) > p:first-child { font-size:var(--title) !important; line-height:1.065 !important; letter-spacing:-.04em !important; }
   #sound-map [data-name^="PULSE RHYTHM"] { top:auto !important; left:auto !important; right:var(--g); bottom:var(--g); scale:var(--rhythm); transform-origin:bottom right; }
-  #sound-map [data-name^="PULSE RHYTHM"] p { width:max-content !important; font:500 var(--label)/22px 'Geist Mono',monospace !important; scale:calc(1 / var(--rhythm)); transform-origin:left center; }
+  #sound-map [data-name^="PULSE RHYTHM"] p { width:max-content !important; font:500 var(--mono)/22px 'Geist Mono',monospace !important; scale:calc(1 / var(--rhythm)); transform-origin:left center; }
   [data-layer="738:7621"],#sound-map [data-poster] { top:var(--soundY) !important; left:50% !important; translate:-50% -50%; scale:var(--ring-scale) !important; transform-origin:center; }
   [data-layer="738:7621"] { top:calc(var(--soundY) - .096*var(--soundSize)) !important; }
   :is(#spatial-audio,#voice-control,#bone-conduction,#open-ear) { background:#d9190b !important; }
@@ -355,7 +372,7 @@
   #demo .form-content > *,#demo [data-layer="807:29300"] > *,#demo :is([data-layer="807:29299"],[data-layer="807:29298"]) > * {
     position:static !important; width:100% !important; height:auto !important; margin:0 !important;
   }
-  #demo .form-content p { font:500 12px/1.35 'Geist Mono',monospace !important; }
+  #demo .form-content p { font:500 14px/1.35 'Geist Mono',monospace !important; }
   #demo [role=heading] p,.confirmation h2 { font:500 var(--big)/1.03 Inter,sans-serif !important; letter-spacing:-.04em !important; }
   #demo [data-layer="807:29300"] { gap:clamp(10px,4.6vh,46px) !important; }
   #demo :is([data-layer="807:29299"],[data-layer="807:29298"]) { display:block !important; }
@@ -366,7 +383,7 @@
   #demo input[type] { font:500 18px/1.3 Inter,sans-serif !important; height:42px !important; }
   #demo [data-layer="807:29298"] > [data-layer="807:29293"] { height:1px !important; }
   #demo #email-note { font:400 14px/1.3 Inter,sans-serif !important; margin-top:1.5vh !important; }
-  #demo .confirmation { padding:var(--space); font-size:12px; }
+  #demo .confirmation { padding:var(--space); font-size:14px; }
   .confirmation h2 { margin:9vh 0 4vh; }
   .confirmation h2 + p { font-size:18px; }
   #demo .confirmation button { margin-top:8vh; padding:14px 28px; }
@@ -401,7 +418,7 @@
 /* Keep the two-column camera on landscape screens. Cancel the stage
    projection on text groups only, using physical pixels in each column. */
 @media (width < 1200px) and (aspect-ratio > 28/25) {
-  .stage { --text-x:1; --text-y:1; --body:16px; --title:32px; --mono:13px;
+  .stage { --text-x:1; --text-y:1; --body:16px; --title:32px; --mono:14px;
     --cover-unit:calc(1 / max(var(--stage-x),var(--stage-y)));
     --model-unit:calc(1 / min(var(--stage-x),var(--stage-y))); }
   .stage [style*="Geist"] { font-size:var(--mono) !important; line-height:1.28 !important; }
@@ -418,7 +435,11 @@
   .stage .scene > .copy[style*="Geist"],#fits > div > p:nth-of-type(-n+2),[data-name^="Посадка /"] > p {
     width:max-content !important; white-space:pre !important;
   }
-  #preloader [data-layer="634:12835"] { font-size:90px !important; line-height:1 !important; top:auto !important; bottom:45px; transform-origin:left bottom; }
+  #preloader .loading-progress {
+    left:46px; right:auto; bottom:34px; width:calc(1822px * var(--stage-x));
+    scale:var(--unscale); transform-origin:left bottom;
+  }
+  #preloader [data-layer="634:12835"] { font-size:90px !important; line-height:1 !important; }
   .hero-title,.hero-description { scale:var(--unscale); }
   #hero .hero-title { transform-origin:left bottom; font-size:clamp(15px,2.4vw,27px); line-height:1.15; }
   .hero-description { font-size:clamp(11px,1.44vw,16px); line-height:1.25; max-width:25vw; white-space:normal; text-wrap:balance; }
@@ -447,14 +468,14 @@
     width:100% !important; white-space:normal !important; font-size:var(--body) !important; line-height:1.26 !important;
   }
   .hardware-tip > :last-child { font-size:14px !important; line-height:1.25 !important; }
-  #dialogue-1 :is(.scanner b,.tag span),.leader.white span { scale:var(--cover-unit); font-size:12px; line-height:16px; height:24px; padding:0 6px; }
+  #dialogue-1 :is(.scanner b,.tag span),.leader.white span { scale:var(--cover-unit); font-size:14px; line-height:16px; height:24px; padding:0 6px; }
   .messages,.voice-status { scale:var(--unscale); }
-  .voice-status { height:30px; font-size:12px; }
+  .voice-status { height:30px; font-size:14px; }
   .messages { top:22%; gap:8px; }
   .messages > div { padding:9px 13px; font-size:16px; line-height:1.2; border-radius:12px; }
   .messages > div:nth-child(even) { margin-left:14px; }
   .messages > div:nth-child(3) { margin-top:4px; }
-  .messages small { font-size:12px; margin-bottom:4px; line-height:1.1; }
+  .messages small { font-size:14px; margin-bottom:4px; line-height:1.1; }
   [data-layer="756:8886"] { width:44vw !important; top:120px !important; }
   [data-layer="780:26024"] { gap:8px !important; }
   #sound-map [data-name^="PULSE RHYTHM"] { right:52px; left:auto !important; scale:var(--unscale); top:102px !important; }
@@ -465,13 +486,13 @@
   #fits > div > p:nth-of-type(4) { top:auto !important; bottom:45px; transform-origin:left bottom; width:44vw !important; }
   :is([data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) { width:26vw !important; top:50% !important; transform:translateY(-50%); gap:10px !important; }
   .dock-progress p { transform-origin:center top !important; }
-  .dock-details .leader span { scale:var(--model-unit); font-size:12px; }
+  .dock-details .leader span { scale:var(--model-unit); font-size:14px; }
   #kits > [role=heading] { top:110px !important; }
   #kits .kit-details { scale:var(--unscale); inset:auto auto 0 38px; width:27vw; height:24dvh; transform-origin:left bottom; }
   #kits .kit-details > * { transform:none !important; left:0 !important; width:100% !important; }
   #kits .kit-details > p:first-child { top:0 !important; font-size:22px !important; line-height:1.1 !important; letter-spacing:-.03em !important; }
   #kits .kit-details > div:nth-child(2) { top:28% !important; height:1px !important; }
-  #kits .kit-details p:nth-child(n+3) { top:36% !important; width:54% !important; font-size:12px !important; }
+  #kits .kit-details p:nth-child(n+3) { top:36% !important; width:54% !important; font-size:14px !important; }
   #kits .kit-details p:nth-child(n+5) { left:58% !important; width:42% !important; }
   #kits .kit-details p:nth-child(even) { top:55% !important; line-height:1.15 !important; font-size:14px !important; }
   #kits .kit-details > div:last-child { width:1px !important; top:35% !important; height:58% !important; left:55% !important; }
@@ -494,7 +515,7 @@
   #footer [data-layer="835:31693"] { top:auto !important; bottom:44px; transform-origin:left bottom; }
 }
 @media (width < 1200px) and (aspect-ratio > 28/25) and (max-height:510px) {
-  .stage { --title:26px; --mono:12px; }
+  .stage { --title:26px; --mono:14px; }
   .hardware-copy { top:38%; }
   .portrait-copy { bottom:28px; gap:5px; width:34vw; }
   .portrait-copy > :nth-child(2) p { display:inline-block; }
@@ -507,7 +528,7 @@
   .messages { gap:5px; top:18%; }
   #kits [data-select-kit] > p { top:70px !important; }
   #kits .kit-details > p:first-child { font-size:18px !important; }
-  #kits .kit-details > p:nth-child(even) { font-size:12px !important; }
+  #kits .kit-details > p:nth-child(even) { font-size:14px !important; }
   #footer [data-name$="· ссылки"] :is(button,a) { font-size:16px !important; }
 }
 

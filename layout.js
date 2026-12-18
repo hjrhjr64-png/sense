@@ -35,18 +35,18 @@
   function optics(w,h,scale){
     const stacked=w/h<=1.46, narrow=w/h<=.62;
     const gap=Math.min(w*.037,h*.037037);
-    const photoH=stacked?Math.min(h*(narrow?.51:.63),w*.87):h;
+    const photoH=stacked?Math.min(h*(narrow?.51:.59),w*.87):h;
     // Both wheels fit between 9.8% and 61.9% of each source photograph.
     const photoW=Math.max(w,photoH*16/9);
     const room=w-gap-.526*photoW-.068*h;
-    const cardW=stacked?w-2*gap:Math.min(w*.33,room,Math.max(444*scale,Math.min(310,h*.63)));
-    const cardX=w-cardW-gap,cardY=stacked?photoH-gap:gap;
-    const pad=stacked?Math.min(32,cardW*.055):cardW*36/444;
+    const cardW=stacked?w-2*gap:Math.min(w*.33,room,Math.max(600*scale,Math.min(340,h*.68)));
+    const cardX=w-cardW-gap,cardY=stacked?photoH-Math.min(gap,photoH*.025):gap;
+    const pad=stacked?Math.min(32,cardW*.055):cardW*40/600;
     // Keep the 18/16 px hierarchy on laptops too. Only scale down for short or narrow cards.
     const textScale=stacked?Math.min(1,h/940,w/440):Math.min(1,h/720,cardW/310);
     const body=Math.max(stacked?14:13,Math.round(18*textScale));
-    const mono=Math.max(stacked?12:10,Math.round(16*textScale));
-    const title=stacked?Math.min(36,body*1.72):Math.max(20,38*Math.min(cardW/444,scale));
+    const mono=w<1200 || stacked ? 14 : 16;
+    const title=stacked?Math.min(36,body*1.72):Math.max(20,38*Math.min(cardW/600,scale));
     for(const [name,value] of Object.entries({
       'screen-w':w,'screen-h':h,'card-gap':gap,'card-x':cardX,'card-y':cardY,
       'card-pad':pad,'photo-h':photoH,'lens-body':body,'lens-title':title,'lens-mono':mono
