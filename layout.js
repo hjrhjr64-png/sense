@@ -2,7 +2,7 @@
 // portrait grids supply new centres and physical pixel sizes, not a crop.
 (() => {
   const stage=document.querySelector('.stage');
-  const layout=window.SenseLayout={resize,pads:{}};
+  const layout=window.SenseLayout={resize,placeBands,pads:{}};
   const cards=[...stage.querySelectorAll('[data-select-kit]')];
   const original=new Map();
   const variable=(name,value)=>stage.style.setProperty('--'+name,value+'px');
@@ -66,6 +66,32 @@
     stage.style.setProperty('--detail-wide',Math.max(scale,Math.min(w*.205/284,.6)));
     layout.lens=null;
   }
+  // Reserve the actual text height before fitting the rotating arcs on short screens.
+  // Read only on layout changes, never during a scroll or rotation frame.
+  const fits=document.getElementById('fits');
+  function placeBands(){
+    const {w,h,mobile,phone,scale,sy}=layout;
+    const cardH=mobile?h/2:h;
+    let y=mobile?h*(phone?296/844:340/1024):595*sy;
+    const nominal=mobile?Math.min(w*(phone?.9:.607),h*(phone?.416:.455)):790*scale;
+    let size=nominal;
+    if(layout.compact){
+      fits.style.display='block';
+      let bottom=0;
+      for(const block of fits.querySelectorAll('.band-copy')){
+        bottom=Math.max(bottom,block.getBoundingClientRect().bottom-block.parentElement.getBoundingClientRect().top);
+      }
+      fits.style.removeProperty('display');
+      const room=Math.max(0,cardH-bottom-24);
+      size=Math.min(nominal,room/.54);
+      y=Math.max(bottom+12+.27*size,Math.min(y,cardH-12-.27*size));
+    }
+    const ratio=size/(790*scale);
+    layout.band=[960,y/sy,ratio];
+    variable('bandSize',size);
+    variable('bandY',mobile?y:y/sy);
+    fits.style.setProperty('--bandZoom',ratio);
+  }
   function resize(w,h){
     const mobile=w/h<=1.12, phone=w<600;
     const mode=mobile?(phone?'phone':'tablet'):'';
@@ -107,8 +133,6 @@
     const dockY=h*pick(.562,.554);
     const soundSize=Math.min(w*pick(1.072,.988),h*pick(.495,.741));
     const soundY=h*pick(.448,.458);
-    const bandSize=Math.min(w*pick(.9,.607),h*pick(.416,.455));
-    const bandY=h*pick(.24,.209);
     const demoH=h*pick(.2891,.3457);
     // Keep both jambs and the number plate in the same 1220-unit crop.
     // The scan, contour particles and photo all use this origin.
@@ -128,11 +152,11 @@
     for(const [key,value] of Object.entries({kitStart,kitH,kitStep,kitX,kitY,kitSize}))variable(key,value);
     Object.assign(layout,{u,unit,gap,doorX,doorY,doorScale,doorH,doorTop,demoH,
       hero:pose(heroY,heroH/52),dock:pose(dockY,dockSize/1030),
-      sound:pose(soundY,soundSize/1180),band:pose(bandY,bandSize/790),
+      sound:pose(soundY,soundSize/1180),
       kits:[0,1,2].map(i=>slot(gap+kitX,kitStart+[1,0,2][i]*kitStep+kitY,
         kitSize*(i===1?.79/435:1/560)))
     });
-    for(const [key,value] of Object.entries({heroH,heroY,dockSize,dockY,soundSize,soundY,bandSize,bandY,demoH,doorX,doorY,doorH,doorTop}))variable(key,value);
+    for(const [key,value] of Object.entries({heroH,heroY,dockSize,dockY,soundSize,soundY,demoH,doorX,doorY,doorH,doorTop}))variable(key,value);
     stage.style.setProperty('--door-s',doorScale);
     // Keep the address under the sign, inset from the edge on narrow crops.
     const tagRight=Math.min(w-gap,doorX+1568*doorScale+pick(69.5,81));

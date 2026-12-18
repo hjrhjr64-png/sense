@@ -24,6 +24,34 @@
   #city [data-layer="656:372"] { letter-spacing:-.075em; }
 }
 
+/* The caption travels with its heading in every pose, including the poster. */
+.band-copy {
+  position:absolute; top:101px; left:56px; width:835px; display:flex;
+  flex-direction:column; gap:20px; color:var(--ink); letter-spacing:-.01em;
+}
+.band-copy > [role=heading] { font-size:64px; line-height:63px; font-weight:500; letter-spacing:-.04em; }
+.band-copy > :last-child { width:760px; font-size:18px; line-height:25px; letter-spacing:-.01em; }
+#fits [data-name^="Модель /"] { top:calc(var(--bandY) - 395px) !important; scale:var(--bandZoom,1); }
+#fits [data-name^="Графика"] { top:calc(var(--bandY) - 505px) !important; }
+#charging [data-layer="769:1293"] .copy-mask { clip-path:inset(-.16em -.1em -.24em); }
+
+/* When the menu returns on reverse scroll, keep the angle and title readable. */
+@media (max-aspect-ratio:28/25) and (max-width:499px) {
+  #fits.is-visible ~ .floating-header nav { translate:calc(50vw - 50% - var(--g)) 0; }
+  #fits:has(~ .floating-header:not([inert])) > div > p:nth-of-type(1) { top:8px !important; }
+  #fits:has(~ .floating-header:not([inert])) > div > p:nth-of-type(2) {
+    top:28px !important; left:var(--g) !important; right:auto;
+  }
+}
+@media (aspect-ratio > 28/25) and (width < 1200px) {
+  #fits:has(~ .floating-header:not([inert])) > div:first-child > p:nth-of-type(2) { right:calc(76px / var(--stage-x)); }
+  #fits:has(~ .floating-header:not([inert])) > div:nth-child(2) > p:first-of-type { left:calc(76px / var(--stage-x)) !important; }
+}
+@media (aspect-ratio > 28/25) and (width < 710px) {
+  #fits:has(~ .floating-header:not([inert])) > div > p:first-of-type { top:calc(8px / var(--stage-y)) !important; }
+  #fits:has(~ .floating-header:not([inert])) > div > p:nth-of-type(2) { top:calc(28px / var(--stage-y)) !important; }
+}
+
 /* Portrait storyboards 989:3823 and 989:3824. The desktop artwork carries
    inline Figma coordinates. Reset just those coordinates at this breakpoint. */
 .door-key,.scanner.door b { display:none !important; }
@@ -191,12 +219,12 @@
   #fits > div:nth-child(2) { top:50% !important; }
   #fits [data-name="Внутренний край"] { width:100% !important; height:1px !important; left:0 !important; }
   #fits > div:first-child [data-name="Внутренний край"] { top:auto !important; bottom:0; }
-  #fits [data-name^="Графика"] { left:50% !important; top:43% !important; width:calc(var(--bandSize)*1.215) !important; height:calc(var(--bandSize)*1.367) !important; translate:-50% -50%; scale:none; }
-  #fits [data-name^="Модель /"] { left:50% !important; top:var(--bandY) !important; translate:-50% -50%; width:var(--bandSize) !important; height:var(--bandSize) !important; }
+  #fits [data-name^="Графика"] { left:50% !important; top:calc(var(--bandY) - 18px) !important; width:calc(var(--bandSize)*1.215) !important; height:calc(var(--bandSize)*1.367) !important; translate:-50% -50%; scale:none; }
+  #fits [data-name^="Модель /"] { left:50% !important; top:var(--bandY) !important; translate:-50% -50%; scale:none; width:var(--bandSize) !important; height:var(--bandSize) !important; }
   #fits [data-poster] { width:100% !important; height:100% !important; }
-  #fits > div > p:nth-of-type(3),#fits > div > p:nth-of-type(4) { left:var(--g) !important; width:calc(100% - 2*var(--g)) !important; transform:none !important; }
-  #fits > div > p:nth-of-type(3) { top:14% !important; font-size:var(--title) !important; line-height:1.1 !important; letter-spacing:-.04em !important; }
-  #fits > div > p:nth-of-type(4) { top:80.6% !important; font-size:var(--body) !important; line-height:1.32 !important; letter-spacing:-.01em !important; }
+  .band-copy { top:calc(var(--top) + 36px); left:var(--g); width:calc(100% - 2*var(--g)); gap:16px; }
+  .band-copy > [role=heading] { font-size:var(--title); line-height:1.04; }
+  .band-copy > :last-child { width:100%; font-size:var(--body); line-height:1.32; }
   :is(#dock,#alignment,#charging) > [data-poster] { top:var(--dockY) !important; left:50% !important; translate:-50% -50%; width:var(--dockSize) !important; height:var(--dockSize) !important; }
   .dock-progress { display:grid !important; position:absolute; left:var(--g) !important; right:var(--g); top:auto !important; bottom:var(--g); transform:none !important; grid-template-columns:repeat(3,1fr); padding-bottom:14px; }
   .dock-rail { left:0; top:auto; bottom:0; width:100%; }
@@ -227,11 +255,7 @@
   .photo-inset { display:none; }
   .portrait-copy { top:calc(var(--copy-cut) + 3.8%) !important; }
   #fits > div > p:nth-of-type(-n+2) { line-height:20px !important; }
-  #fits > div > p:nth-of-type(3) {
-    top:calc(var(--top) + 20px + min(var(--g),20px)) !important;
-    font-size:var(--title) !important; line-height:1.04 !important;
-  }
-  #fits > div > p:nth-of-type(4) { top:77.5% !important; }
+  .band-copy { top:calc(var(--top) + 20px + min(var(--g),20px)); gap:12px; }
   #kits { --card-pad:clamp(10px,16 * var(--u),20px); --detail:var(--card-pad); }
   #kits > [role=heading] { top:7.23% !important; }
   #sound-map [data-name^="PULSE RHYTHM"] { bottom:7%; }
@@ -399,7 +423,7 @@
   #city [data-name="Caption mask"] { top:58% !important; }
 }
 @media (max-aspect-ratio:28/25) and (max-width:359px) {
-  #fits > div > p:nth-of-type(3) { letter-spacing:-.064em !important; }
+  .band-copy > [role=heading] { letter-spacing:-.064em; }
   #kits { --card-pad:10px; }
   #kits .kit-details > p:nth-child(4) { width:58% !important; letter-spacing:-.025em !important; }
 }
@@ -411,7 +435,7 @@
   #demo .form-content > p { top:3% !important; }
   #demo [role=heading] { top:9% !important; }
   #demo #email-note { top:59% !important; }
-  #fits > div > p:nth-of-type(4) { top:73% !important; }
+  .band-copy { top:max(56px,var(--top) + 30px); gap:8px; }
   #demo [data-kit] p { letter-spacing:-.04em !important; }
   #faq > a { width:118px !important; }
 }
@@ -459,13 +483,13 @@
   .hardware-copy > :nth-child(-n+2) { margin-bottom:0; }
   .hardware-tip { top:auto; bottom:50px; transform:none; transform-origin:left bottom; }
   .hardware-copy > *,.hardware-tip > * { width:100% !important; white-space:normal !important; margin:0; }
-  .hardware-copy > [role=heading],#kits > [role=heading],#fits > div > p:nth-of-type(3),
+  .hardware-copy > [role=heading],#kits > [role=heading],.band-copy > [role=heading],
   #faq > [role=heading],.portrait-copy > :nth-child(2),
   :is([data-layer="780:26024"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) > p:first-child {
     font-size:var(--title) !important; line-height:1.06 !important; letter-spacing:-.04em !important;
   }
   .hardware-copy [role=heading] p,.portrait-copy div p,#faq > [role=heading] p { line-height:inherit !important; }
-  .hardware-copy > :last-child,.portrait-copy > :last-child,#fits > div > p:nth-of-type(4),
+  .hardware-copy > :last-child,.portrait-copy > :last-child,.band-copy > :last-child,
   :is([data-layer="780:26024"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) > p:last-child {
     width:100% !important; white-space:normal !important; font-size:var(--body) !important; line-height:1.26 !important;
   }
@@ -485,8 +509,8 @@
   .portrait-copy { top:auto; bottom:52px; scale:var(--unscale); width:32vw; height:auto; display:grid; gap:10px; }
   .photo-inset { left:83%; right:auto; top:26.945%; translate:-50% 0; scale:var(--unscale); }
   .portrait-copy > * { position:static !important; width:100% !important; }
-  #fits > div > p:nth-of-type(3) { width:43vw !important; top:128px !important; }
-  #fits > div > p:nth-of-type(4) { top:auto !important; bottom:45px; transform-origin:left bottom; width:44vw !important; }
+  .band-copy { top:max(102px,calc(56px / var(--stage-y))); width:44vw; gap:10px; scale:var(--unscale); transform-origin:left top; }
+  #fits > div > p:nth-of-type(2) { left:auto !important; right:52px; transform:none !important; transform-origin:right top; }
   :is([data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) { width:26vw !important; top:50% !important; transform:translateY(-50%); gap:10px !important; }
   .dock-progress p { transform-origin:center top !important; }
   .dock-details .leader span { scale:var(--model-unit); font-size:14px; }

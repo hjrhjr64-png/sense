@@ -70,11 +70,25 @@
     changed.clear();
   }
   const frameCopy='.optics,#spatial-audio,#voice-control,#bone-conduction,#open-ear';
+  const fitsCue=cues.find(([id])=>id==='fits');
+  // Keep the stop at the deep link. One viewport of input then moves
+  // both cards and the dock exactly one viewport on a touch layout.
+  function fitTimeline(){
+    layout.scrollFits=layout.compact||matchMedia('(pointer:coarse)').matches;
+    const step=sceneMap.get('fits');
+    const hold=layout.scrollFits ? .04 : fitsCue[1],travel=layout.scrollFits?1:fitsCue[2];
+    if(step.hold===hold && step.travel===travel)return;
+    const delta=hold+travel-step.hold-step.travel;
+    step.hold=hold;step.travel=travel;
+    for(const next of steps)if(next.start>step.start)next.start+=delta;
+    length+=delta;
+  }
   function size() {
     height = viewport.clientHeight || innerHeight;
     previousPosition=-1;
     const wasDesktop=layout.compact===false;
     layout.resize(viewport.clientWidth,height);
+    fitTimeline();
     // Re-measure visible lines after breakpoint or orientation changes.
     for(const scene of stage.querySelectorAll(frameCopy)){
       if(!scene.dataset.prepared)continue;
@@ -114,6 +128,7 @@
     const dimensions={'--stage-x':sx,'--stage-y':sy,'--ink-x':scale/sx,'--ink-y':scale/sy,
       '--fill-x':fill/sx,'--fill-y':fill/sy,'--fit-to-fill':scale/fill};
     for(const [name,value] of Object.entries(dimensions))stage.style.setProperty(name,value);
+    layout.placeBands();
     experience.style.height = Math.ceil((length + 1) * height) + 'px';
     schedule();
   }
@@ -153,7 +168,7 @@
   }
   let fontsReady=false;
   Promise.allSettled(['400 18px Inter','500 64px Inter','700 28px Inter','500 16px "Geist Mono"','600 192px Archivo'].map(face=>document.fonts.load(face))).then(()=>{
-    fontsReady=true;schedule();
+    fontsReady=true;layout.placeBands();schedule();
   });
   const typeObserver=new ResizeObserver(entries=>{
     for(const entry of entries){
@@ -284,7 +299,8 @@
     const dt=Math.max(0,Math.min(90,stamp-(track.last??stamp)));
     track.last=stamp;
     // A previous scene coming back from behind a panel is already composed.
-    if(reduced.matches || (entering && scene===currentBase && reversing))track.time=goal;
+    if(reduced.matches || (entering && scene===currentBase && reversing) ||
+        (layout.scrollFits && scene.id==='dock'))track.time=goal;
     else if(!lastVisible.has(scene))track.time=0;
     else track.time+=clamp(goal-track.time,-dt*2,dt);
     // On a brisk pass finish the callouts within the still range.
@@ -704,7 +720,10 @@
   }
   function transition(a,b,t){
     const p=smooth(t);
-    if(reduced.matches){paint(b,'opacity',t>=.5?1:0);return;}
+    if(reduced.matches){
+      if(a.id==='fits' && t>=.5)paint(a,'opacity',0);
+      paint(b,'opacity',t>=.5?1:0);return;
+    }
     if(a.id==='hero'){streetSequence(a,b,t);return;}
     const sameProduct=['main-button','voice-button','spring-clip'].includes(a.id);
     if(a.id==='dock'||a.id==='alignment'){
@@ -839,6 +858,13 @@
       return;
     }
     if(a.id==='fits'){
+      if(layout.scrollFits){
+        translate(a,0,-1080*t);
+        translate(b,0,1080*(1-t));
+        // Keep the dock labels above the shared WebGL surface.
+        paint(b,'z-index',5);
+        return;
+      }
       if(t>=.8){
         paint(b,'z-index',5);
         if(studio.has('dock'))paint(b,'background-color','transparent');
@@ -846,7 +872,7 @@
       paint(a,'z-index',3);paint(a,'background-color','transparent');
       [...a.children].slice(0,2).forEach((panel,i)=>{
         const q=(i?1:-1)*smooth(between(t,0,.80));
-        translate(panel,layout.mobile?0:960*q,layout.mobile?540*q:0);
+        translate(panel,960*q,0);
       });
       return;
     }
@@ -914,7 +940,7 @@
   let turnScene='',turnTime=0,lastTurn=null;
   function updateModels(a,b,t){
     // Scroll places the objects. Once assembled they turn on the frame clock.
-    const fits=(a.id==='fits'&&t<.8)||(a.id==='open-ear'&&t>0);
+    const fits=(a.id==='fits'&&(layout.scrollFits||t<.8))||(a.id==='open-ear'&&t>0);
     const kits=a.id==='kits'||(a.id==='charging'&&t>.42);
     const demo=a.id==='demo'||(a.id==='faq'&&t>.485);
     const scene=fits?'fits':kits?'kits':demo?'demo':'';
@@ -1260,7 +1286,8 @@
     else if(target!==lastNative)headerHidden=target>lastNative && (target>.015 || returning || headerHidden);
     if(target!==lastNative)returning=target>0&&target<lastNative;
     lastNative=target;
-    const manual=target>=ir.start-.001 && target<=at('open-ear')+sceneMap.get('open-ear').hold;
+    const manual=(target>=ir.start-.001 && target<=at('open-ear')+sceneMap.get('open-ear').hold) ||
+      (layout.scrollFits && target>=at('fits') && target<=at('dock')+sceneMap.get('dock').hold);
     const delta=now-stamp;stamp=now;
     if(manual||snap||reduced.matches||Math.abs(target-displayed)<.00025 && Math.abs(filtered-target)<.00025){
       displayed=filtered=target;
@@ -1316,7 +1343,7 @@
     if(a.id==='main-button')a.node.querySelector('.front-backup').hidden=true;
     if(b && t>0 && !same){
       show(b.node,2,active===b);prepareCopy(b.node);
-      const gate=entrances[b.id]??1;
+      const gate=layout.scrollFits && b.id==='dock'?0:(entrances[b.id]??1);
       reverseLimit=between(t,Math.max(0,gate-.44),gate);
       reveal(b.node,t>=gate||reduced.matches);
       transition(a.node,b.node,t);
@@ -1520,8 +1547,16 @@
     stepInput(back?-1:1,0,false);
   });
   window.addEventListener('resize',()=>{
-    const pos=lastNative||scrollY/height;
-    snap=true;size();scrollTo(0,pos*height);lastNative=scrollY/height;if(ride)ride.y=scrollY;
+    let pos=lastNative||scrollY/height;
+    const step=sceneMap.get('fits'),oldDock=at('dock'),oldHold=step.hold;
+    const progress=between(pos,step.start+oldHold,oldDock);
+    snap=true;size();
+    if(oldDock!==at('dock')){
+      if(pos>=oldDock)pos+=at('dock')-oldDock;
+      else if(progress>0)pos=step.start+step.hold+progress*step.travel;
+      else if(pos>step.start)pos=step.start+Math.min(pos-step.start,step.hold);
+    }
+    scrollTo(0,pos*height);lastNative=scrollY/height;if(ride)ride.y=scrollY;
   });
   window.addEventListener('sense-model',()=>{heroDirty=true;previousPosition=-1;schedule();});
   document.addEventListener('visibilitychange',()=>{

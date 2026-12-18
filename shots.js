@@ -145,7 +145,7 @@
     place(backup,end,end[2]*1088/11.6);
     return pose;
   }
-  function dock(t,phase,scissor){
+  function dock(t,phase,scissor,offsetY=0){
     let h=145;
     let a=-1,el=89,unit=1030/88,focus=[0,4,3];
     if(phase==='approach'){
@@ -160,16 +160,17 @@
     const parts=[['dock']];
     if(phase==='seat'||(phase==='approach'&&t>.49))parts.push(['clip',[0,4,h]]);
     const [cx,cy,k]=L.mobile?L.dock:[960,540,1];
-    studio.draw({parts,cx,cy,unit:unit*k,az:a,el,focus,scissor});
+    studio.draw({parts,cx,cy:cy+offsetY,unit:unit*k,az:a,el,focus,scissor});
   }
   function bandYaw(time){return time+(dragScene==='fits'?dragAngle:0);}
-  function bands(time,spread=0,x=0){
+  function bands(time,spread=0,x=0,offsetY=0){
     const angle=bandYaw(time);
     for(const [i,name] of ['fore','rear'].entries()){
       const fore=!i;
-      const [cx,cy,k]=L.mobile?L.band:[480+960*i,541,1];
-      studio.draw({parts:[[name]],cx:cx+x+(L.mobile?0:(fore?-1:1)*spread),
-        cy:cy+(L.mobile?540*i+(fore?-1:1)*spread*.5625:0),unit:790*k/(fore?201:208),
+      const [center,cy,k]=L.band;
+      const cx=L.mobile?center:480+960*i;
+      studio.draw({parts:[[name]],cx:cx+x+(fore?-spread:spread),
+        cy:cy+(L.mobile?540*i:0)+offsetY,unit:790*k/(fore?201:208),
         az:angle,el:20+(dragScene==='fits'?dragPitch:0),focus:fore?[0,-37,11]:[0,33,0]});
     }
   }
@@ -407,8 +408,15 @@
       sc.zIndex='2';sc.opacity=String(sample(progress(t,.62,.955),[1,1,.72,.23,0,0,0]));
     }else if(a==='open-ear'&&t){bands(angle,0,1920*(1-ease(t)));}
     else if(a==='fits'){
-      if(t){const width=1920*ease(progress(t,0,.80));dock(0,'top',L.mobile?[0,540-width*.28125,1920,width*.5625]:[960-width/2,0,width,1080]);}
-      bands(angle,960*ease(progress(t,0,.80)));
+      if(L.scrollFits){
+        const edge=1080*(1-t);
+        if(t)dock(0,'top',[0,edge,1920,1080-edge],edge);
+        bands(angle,0,0,-1080*t);
+      }else{
+        const width=1920*ease(progress(t,0,.80));
+        if(t)dock(0,'top',[960-width/2,0,width,1080]);
+        bands(angle,width/2);
+      }
 
     }else if(a==='dock'){dock(progress(t,0,.93),'approach');}
     else if(a==='alignment'){dock(progress(t,0,.85),'seat');}
@@ -450,9 +458,16 @@
       window.dispatchEvent(new Event('sense-model'));
       return;
     }
+    const dx=event.clientX-pointer.x,dy=event.clientY-pointer.y;
+    if(pointer.id==='fits' && event.pointerType==='touch'){
+      if(!pointer.rotating){
+        if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
+        if(Math.abs(dy)>=Math.abs(dx)){pointer=null;return;}
+        pointer.rotating=true;
+      }
+    }else dragPitch=Math.max(-28,Math.min(28,pointer.e+dy*.15));
     dragScene=pointer.id;
-    dragAngle=pointer.a+(event.clientX-pointer.x)*.42;
-    dragPitch=Math.max(-28,Math.min(28,pointer.e+(event.clientY-pointer.y)*.15));
+    dragAngle=pointer.a+dx*.42;
     window.dispatchEvent(new Event('sense-model'));
   });
   inspect.addEventListener('keydown',e=>{
