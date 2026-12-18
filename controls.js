@@ -3,15 +3,6 @@
   const byLayer = id => document.querySelector('[data-layer="' + id + '"]');
   const navigation = byLayer('634:12709');
   navigation.append(byLayer('634:12712'));
-  const dialog = document.getElementById('information');
-  function message(title, text) {
-    dialog.querySelector('h2').textContent = title;
-    dialog.querySelector('p').textContent = text;
-    dialog.showModal();
-  }
-  dialog.querySelector('button').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
-
   const answers = [
     'Yes. Wear the clip on a pocket or lapel to ask questions and hear scene descriptions. Add a headset for the sound map.',
     byLayer('791:28495').textContent,
@@ -152,8 +143,4 @@
     fade=content.animate([{opacity:1},{opacity:0}],{duration:225,easing:'ease-in'});
     fade.onfinish=confirmRequest;
   });
-  byLayer('835:31693').addEventListener('click',()=>message(
-    'Privacy and accessibility',
-    'Your email address stays in this tab and is cleared when you complete the form. This local demonstration does not send or store your details.\n\nUse your usual scroll controls to explore SENSE. Tab and Shift + Tab move between links and buttons. Enter or Space opens a question. Your system’s reduced-motion preference simplifies the transitions.'
-  ));
 })();

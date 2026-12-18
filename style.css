@@ -47,12 +47,6 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 @media (prefers-reduced-motion:reduce) { .faq-answer[inert] { transition-delay:0s; } }
 @media (hover:hover) { #faq .faq-row:has([data-question]:hover) { background-color:#2a2e2a !important; } }
 [hidden] { display: none !important; }
-dialog { border: 0; background: var(--paper); color: var(--ink); width: min(460px,90vw); border-radius: 18px; padding: 34px; }
-dialog::backdrop { background: rgb(16 17 16 / .64); }
-.dialog-body { display: grid; gap: 20px; }
-.dialog-body h2 { font-size: 32px; font-weight: 500; letter-spacing: -.05em; }
-.dialog-body p { white-space:pre-line; line-height: 1.5; }
-.dialog-body button { justify-self: start; padding: 10px 24px; background: var(--ink); color: white; border-radius: 24px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; } }
 
 .scene:focus { outline: none; }
@@ -349,11 +343,8 @@ dialog::backdrop { background: rgb(16 17 16 / .64); }
 [data-layer="655:13108"],#footer [data-name$="· ссылки"],[data-layer="756:8886"] { transform-origin:left top; }
 #footer [href="#hero"] { transform-origin:right center; }
 .kit-details { transform-origin:32px 748px; }
-@media (aspect-ratio > 28/25) {
-  #kits [data-select-kit] { background:#f2efe7; overflow:clip; }
-}
+#kits [data-select-kit] { background:#f2efe7; overflow:clip; }
 #footer :focus-visible { outline:2px solid white; }
-#footer [data-layer="835:31693"]:hover { text-decoration:underline; }
 [data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"] { transform-origin:left center; }
 /* 05 / Inverse stage scaling keeps the pixels of the card and the 3D camera aligned. */
 .optics { background:var(--ink); }

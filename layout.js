@@ -19,14 +19,18 @@
     if(!saved.has(name))saved.set(name,node.getAttribute(name));
     node.setAttribute(name,value);
   }
-  function leaders(scene,points,w,h){
+  function leaders(scene,points,w,h,gap){
     const labels=stage.querySelectorAll('#'+scene+' .leader');
     labels.forEach((item,i)=>{
-      const [x,y,ex,ey]=points[i],svg=item.querySelector('svg');
+      const [x,y,ey,bend]=points[i],svg=item.querySelector('svg');
+      // Geist Mono at 14 px advances by 0.6 em. Aim at the middle of 01 or 02.
+      const ch=14*.6,letters=item.querySelector('span').textContent.trim().length;
+      const ex=scene==='dock' && i===1 ? gap+ch : w-gap-(letters-1)*ch;
       set(svg,'viewBox','0 0 '+w+' '+h);
       set(svg.querySelector('circle'),'cx',x);
       set(svg.querySelector('circle'),'cy',y);
-      set(svg.querySelector('path'),'d','M'+x+' '+y+' L'+ex+' '+ey);
+      const via=bend?' L'+bend.join(' '):'';
+      set(svg.querySelector('path'),'d','M'+x+' '+y+via+' L'+ex+' '+ey);
       item.style.setProperty('--label-y',ey+(ey>y?16:-16)+'px');
     });
   }
@@ -116,12 +120,17 @@
     const doorY=doorTop+(doorH-1080*doorScale)/2;
     const slot=(x,y,size)=>[x/sx,y/sy,size/scale];
     const pose=(y,size)=>slot(w/2,y,size);
-    const kitY=i=>h*(pick(.15403,.17969)+[1,0,2][i]*pick(.26896,.2627)+pick(.083,.13184));
-    const kitX=phone?w-gap-(w-2*gap)*.2:gap+(w-2*gap)*.1954;
+    // The cards, fallback images and rotating products share the same slots.
+    const kitStart=Math.max(h*pick(.15403,.17969),h*pick(.0723,.0898)+pick(50,72));
+    const kitGap=pick(12,16)*unit,kitH=(h-kitStart-gap-2*kitGap)/3;
+    const kitStep=kitH+kitGap,kitX=(w-2*gap)*pick(.78,.213),kitY=kitH*pick(.296,.5);
+    const kitSize=Math.min((w-2*gap)*pick(.418,.387),kitH*pick(.702,1.04));
+    for(const [key,value] of Object.entries({kitStart,kitH,kitStep,kitX,kitY,kitSize}))variable(key,value);
     Object.assign(layout,{u,unit,gap,doorX,doorY,doorScale,doorH,doorTop,demoH,
       hero:pose(heroY,heroH/52),dock:pose(dockY,dockSize/1030),
       sound:pose(soundY,soundSize/1180),band:pose(bandY,bandSize/790),
-      kits:[0,1,2].map(i=>slot(kitX,kitY(i),Math.min(pick(167,300)*u,i===1?pick(132,237)*u:Infinity)/(i===1?435:560)))
+      kits:[0,1,2].map(i=>slot(gap+kitX,kitStart+[1,0,2][i]*kitStep+kitY,
+        kitSize*(i===1?.79/435:1/560)))
     });
     for(const [key,value] of Object.entries({heroH,heroY,dockSize,dockY,soundSize,soundY,bandSize,bandY,demoH,doorX,doorY,doorH,doorTop}))variable(key,value);
     stage.style.setProperty('--door-s',doorScale);
@@ -135,10 +144,12 @@
     stage.style.setProperty('--door-label',1/doorScale);
     stage.style.setProperty('--rhythm',Math.min(1,(w-2*gap)/386));
     const ox=w/2,px=(x,y)=>[ox+(x-960)*dockSize/1030,dockY+(y-540)*dockSize/1030];
-    const right=w-2*gap;
-    leaders('dock',[[...px(1112,454),right,dockY-dockSize*.367],[...px(864,540),gap*2,dockY+dockSize*.355]],w,h);
-    leaders('alignment',[[...px(1087,555),right,dockY-dockSize*pick(.495,.245)],[...px(1026,794),right,dockY+dockSize*.472]],w,h);
-    leaders('charging',[[...px(1042,375),right,dockY-dockSize*.369],[...px(1104,807),right,dockY+dockSize*.472]],w,h);
+    leaders('dock',[[...px(1112,454),dockY-dockSize*.367],[...px(864,540),dockY+dockSize*.355]],w,h,gap);
+    // On phones, route the top callout around the camera glass.
+    const alignTop=dockY-dockSize*pick(.495,.245);
+    const bend=phone?[ox+dockSize*.27,alignTop+dockSize*.075]:null;
+    leaders('alignment',[[...px(1087,555),alignTop,bend],[...px(1026,794),dockY+dockSize*.472]],w,h,gap);
+    leaders('charging',[[...px(1042,375),dockY-dockSize*.369],[...px(1104,807),dockY+dockSize*.472]],w,h,gap);
     // Keep the contact pad centred in the photo, independent of the copy below.
     // Pad coordinates and width are measured on the 2880 × 1621 source images.
     const portraitScale=h/pick(844,1024),cut=pick(642,791)*portraitScale;
