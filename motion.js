@@ -142,9 +142,16 @@
     node.style.zIndex = level;
     node.inert = !accessible;
   }
+  const portraits=['spatial-audio','voice-control','bone-conduction','open-ear'];
+  const portraitPreview=new Image();
   const decoded = new WeakMap();
   function prepareImages(scene) {
     if (!decoded.has(scene)) {
+      const portrait=portraits.includes(scene.id);
+      // Start the shared preview from either side of the portrait sequence.
+      if(layout.mobile && !portraitPreview.src && (portrait || ['dialogue-1','sound-map','fits','dock'].includes(scene.id))){
+        portraitPreview.src='assets/headset-preview.webp';
+      }
       const images=[...scene.querySelectorAll('img')].filter(image=>{
         // The surrounding grid stays behind the full-screen film.
         if(scene.id==='city' && image.closest('.city-tiles')){
@@ -158,6 +165,12 @@
       });
       for(const image of images){
         image.loading='eager';
+        if(portrait && image===scene.firstElementChild.querySelector('img')){
+          // A progressive WebP can paint only a few rows before it is complete.
+          const show=()=>image.classList.add('portrait-ready');
+          if(image.complete && image.naturalWidth)show();
+          else image.addEventListener('load',show,{once:true});
+        }
         if(image.matches('.optic-view')){
           // A resize may replace the picture source and cancel its first decode promise.
           const ready=()=>image.parentElement.classList.add('decoded');
@@ -997,7 +1010,6 @@
     ? y>=foundNumber-1.5/height && y<at('sound-map')-1.5/height
     : y>foundNumber+1.5/height && y<=at('sound-map')+sceneMap.get('sound-map').hold;
   const panTo=y=>scrollTo(0,clamp(y,foundNumber,anchor('sound-map'))*height);
-  const portraits=['spatial-audio','voice-control','bone-conduction','open-ear'];
   let ride=null,wheelStep=null,lastNative=0,headerHidden=false,returning=false;
   function glide(to,ms,mask=false,from=scrollY/height){
     if(reduced.matches){

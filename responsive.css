@@ -219,6 +219,14 @@
     mask-repeat:no-repeat;
   }
   :is([data-name="Forehead fit"],[data-name="Rear fit"]) > div { left:var(--px) !important; top:var(--py) !important; width:var(--pw) !important; height:var(--ph) !important; }
+  /* Use the same crop and contact point until the full photo has loaded. */
+  #voice-control { --preview-y:33.333333%; }
+  #bone-conduction { --preview-y:66.666667%; }
+  #open-ear { --preview-y:100%; }
+  :is([data-name="Forehead fit"],[data-name="Rear fit"]) > div:has(> img:not(.portrait-ready)) {
+    background:url("assets/headset-preview.webp") 0 var(--preview-y,0%) / 100% 400% no-repeat;
+  }
+  :is([data-name="Forehead fit"],[data-name="Rear fit"]) > div > img:not(.portrait-ready) { opacity:0; }
   :is([data-name="Forehead fit"],[data-name="Rear fit"])::after {
     content:''; position:absolute; inset:0; background:linear-gradient(#10111066,transparent calc(var(--cut)*.23));
   }
