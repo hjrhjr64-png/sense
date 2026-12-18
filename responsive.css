@@ -40,7 +40,7 @@
 
   .stage .portrait-copy > :first-child { font-size:var(--mono) !important; line-height:1.36 !important; }
   .stage [style*="Geist"] { font-size:var(--mono) !important; line-height:1.36 !important; }
-  .stage :is(.portrait-copy > :first-child,.dock-progress p,#kits [data-select-kit] > p,#demo [type=submit] p,#faq [data-name="Contact us"] p) { font-size:var(--label) !important; }
+  .stage :is(.dock-progress p,#kits [data-select-kit] > p,#demo [type=submit] p,#faq [data-name="Contact us"] p) { font-size:var(--label) !important; }
   .stage :is(.kit-details [style*="Geist"],#demo [data-kit] p) { font-size:var(--small) !important; }
   .stage :is([data-poster],.dock-details,.photo-details,.projection,.kit-details,.faq-list,.form-content,.portrait-copy,[data-layer="655:13108"]),#faq a,#footer a,#footer [data-name$="· ссылки"] { scale:none; }
   .stage :is(.hardware-tip,[data-name="SENSE / Site header"] > .copy,[data-layer="634:13058"]) { display:none !important; }
@@ -108,7 +108,7 @@
   #dialogue-1 .tag.threshold span { transform-origin:left center; }
   #dialogue-1 .messages { left:var(--g); right:var(--g); width:auto; top:calc(var(--doorTop) + var(--doorH) + var(--vh)*2.1); gap:calc(10 * var(--u)); scale:none; }
   .messages > div { min-width:0; margin:0 !important; padding:calc(13 * var(--u)) calc(20 * var(--u)) calc(15 * var(--u)); font-size:var(--body); line-height:1.25; letter-spacing:-.013em; white-space:normal; }
-  .messages > div:nth-child(even) { align-self:flex-end; background:#222623; }
+  .messages > div:nth-child(even) { align-self:flex-end; background:#393b38; box-shadow:inset 0 0 0 1px #62645f; }
   .messages small { margin-bottom:calc(5 * var(--u)); font-size:var(--small); line-height:1.3; }
   .messages > div:first-child { width:min(100%,280 * var(--u)); }
   .messages > div:nth-child(2) { width:min(100%,313 * var(--u)); }

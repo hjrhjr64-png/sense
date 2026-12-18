@@ -60,9 +60,6 @@
       width:photoW,height:photoHeight,cardX,cardY,gap,photoH};
     stage.style.setProperty('--bike-x',100*crop+'%');
     stage.style.setProperty('--detail-wide',Math.max(scale,Math.min(w*.205/284,.6)));
-    const detail=Math.min(.85,w*.44/284,h*.174/318);
-    stage.style.setProperty('--detail-scale',detail);
-    variable('detail-h',detail*304);
     layout.lens=null;
   }
   function resize(w,h){
@@ -109,10 +106,13 @@
     const bandSize=Math.min(w*pick(.9,.607),h*pick(.416,.455));
     const bandY=h*pick(.194,.209);
     const demoH=h*pick(.2891,.3457);
-    const doorTop=h*pick(.08294,.07617);
-    const doorH=h*pick(.43507,.5168),doorScale=Math.max(doorH/1080,w/1920);
+    // Keep both jambs and the number plate in the same 1220-unit crop.
+    // The scan, contour particles and photo all use this origin.
+    const doorSlot=h*pick(.43507,.5168);
+    const doorH=Math.min(doorSlot,w*1080/1220),doorScale=Math.max(doorH/1080,w/1920);
+    const doorTop=h*pick(.08294,.07617)+(doorSlot-doorH)/2;
     doorFrame(doorH/doorScale);
-    const doorX=(w-1920*doorScale)*pick(.7005,.9395);
+    const doorX=Math.min(0,Math.max(w-1920*doorScale,w/2-(603+1652)/2*doorScale));
     const doorY=doorTop+(doorH-1080*doorScale)/2;
     const slot=(x,y,size)=>[x/sx,y/sy,size/scale];
     const pose=(y,size)=>slot(w/2,y,size);
