@@ -470,7 +470,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
     font-size:clamp(16px,calc(11px / var(--detail-wide)),22px);
   }
 }
-@media (max-aspect-ratio:28/25) {
+@media (max-aspect-ratio:28/25), (width < 1200px) {
   .photo-inset {
     --diameter:clamp(116px,min(44vw,20dvh),clamp(156px,15.54dvh,240px));
     left:auto; right:var(--g); top:calc(var(--cut) - var(--diameter) - 10px);
