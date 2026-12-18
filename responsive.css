@@ -99,7 +99,8 @@
   }
   .hero-copy {
     position:absolute; display:flex; flex-direction:column; align-items:center;
-    top:max(88px,14.0625%); left:var(--g); right:var(--g); gap:24px;
+    top:calc(max(88px,14.0625%) + clamp(0px,10% - 72px,32px));
+    left:var(--g); right:var(--g); gap:24px;
   }
   .hero-title,.hero-description {
     position:static; scale:none; text-align:center; white-space:normal; text-wrap:balance;

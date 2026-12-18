@@ -1,10 +1,10 @@
 @font-face { font-family: Inter; src: url("fonts/inter-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: Inter; src: url("fonts/inter-medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: Inter; src: url("fonts/inter-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-@font-face { font-family: Archivo; src: url("fonts/archivo.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Archivo; src: url("fonts/archivo-numbers.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Geist Mono"; src: url("fonts/geist-mono.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 
-:root { --paper: #faf9f5; --ink: #101110; --accent: #ff5a16; --ease-out: cubic-bezier(.16,1,.3,1); font-family: Inter, Arial, sans-serif; color: var(--ink); background: var(--paper); }
+:root { --paper: #faf9f5; --ink: #101110; --body-ink: #3f3f3e; --accent: #ff5a16; --ease-out: cubic-bezier(.16,1,.3,1); font-family: Inter, Arial, sans-serif; color: var(--ink); background: var(--paper); }
 * { box-sizing: border-box; }
 body, h1, h2, p { margin: 0; }
 a, button { color: inherit; text-decoration: none; }
@@ -139,7 +139,13 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .hardware-copy > :first-child { margin-bottom:24px; }
 .hardware-copy > :nth-child(2) { margin-bottom:20px; }
 .hardware-tip > :first-child { opacity:.7; }
-.hardware-copy > :last-child,.hardware-tip > :last-child { opacity:.8; }
+/* Match the hardware description on paper without dimming a second time during fades. */
+.hero-description, .hardware-copy > :last-child, .hardware-tip > :last-child,
+.lens-info p, [data-layer="738:7620"], .band-copy > :last-child,
+[data-layer="775:2175"], [data-layer="769:1279"], [data-layer="769:1294"],
+.messages > div:nth-child(odd) p, .kit-details > p:nth-child(even) {
+  color:var(--body-ink) !important;
+}
 .hardware-tip { top:calc(50% + 398px); gap:10px; transform:scale(var(--ink-x,1),var(--ink-y,1)); transform-origin:left top; }
 
 /* Keep artwork in square pixels inside the desktop layout grid. Use the same
@@ -171,7 +177,8 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .city-tiles, .city-tiles canvas, [data-name="SENSE / walk"] > :is(img,video) {
   position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
 }
-.city-tiles video { position:absolute; width:1px; height:1px; opacity:0; }
+/* The decoder stays behind the centre tile, inside the viewport even at 3×. */
+.city-tiles video { position:absolute; top:50%; left:50%; width:1px; height:1px; }
 [data-name="SENSE / walk"] { overflow:clip; }
 [data-name="SENSE / walk"] > :is(img,video) {
   object-fit:cover; scale:var(--fill-x,1) var(--fill-y,1); transform-origin:42% 50%;

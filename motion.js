@@ -37,7 +37,7 @@
     // Spend a short stretch of scroll at each finished pose. Keep the
     // distance between landmarks unchanged, with no automatic advance.
     ['dock',.12,1.155], ['alignment',.12,.785], ['charging',.12,1.02],
-    ['kits',1.48,.82], ['faq',.72,1.55], ['demo',.65,.96], ['footer',0,0]
+    ['kits',.50,.82], ['faq',.72,1.55], ['demo',.65,.96], ['footer',0,0]
   ];
   let length = 0;
   const steps = cues.map(([id, hold, travel]) => {
@@ -127,7 +127,21 @@
     scale=Math.min(sx,sy);
     const fill=Math.max(sx,sy);
     inkX=scale/sx;inkY=scale/sy;heroDirty=true;
+    if(layout.mobile){
+      // Fit the first aperture at its keys. Multiplying two animated curves
+      // let the sides cross the screen edge and then spring back inside.
+      const ratio=layout.pads['spatial-audio'].width/(82*sx);
+      let edge=0;
+      aperture.first=aperture.width.map((w,i)=>{
+        const fit=smooth(between(i,1,5));
+        edge=clamp(w*mix(ratio,1,fit),edge,1920);
+        return edge;
+      });
+    }
     heroPose=shots.frameHero();
+    // Each grid cell needs only the cropped part of its source tile.
+    tiles.canvas.width=3*Math.ceil(640*inkY);
+    tiles.canvas.height=3*Math.ceil(360*inkX);
     drawCityTiles();
     const dimensions={'--stage-x':sx,'--stage-y':sy,'--ink-x':scale/sx,'--ink-y':scale/sy,
       '--fill-x':fill/sx,'--fill-y':fill/sy,'--fit-to-fill':scale/fill};
@@ -312,21 +326,24 @@
       tracks.set(scene,track);
     }
     const entering=ready && !lastVisible.has(scene);
-    const goal=ready?track.end:0;
+    let goal=ready?track.end:0;
     const dt=Math.max(0,Math.min(90,stamp-(track.last??stamp)));
     track.last=stamp;
     // A previous scene coming back from behind a panel is already composed.
     if(reduced.matches || (entering && scene===currentBase && reversing) ||
         (layout.scrollFits && scene.id==='dock' && !ready))track.time=goal;
     else if(!lastVisible.has(scene))track.time=0;
-    else track.time+=clamp(goal-track.time,-dt*2,dt);
+    else track.time+=clamp(goal-track.time,-dt,dt);
     // On a brisk pass finish the callouts within the still range.
     // Mouse, touch and keyboard remain free to reverse at any point.
     if(ready && scene===currentBase && scene.querySelector('.dock-details')){
       const step=sceneMap.get(scene.id);
       const locate=layout.scrollFits && scene.id==='dock';
       const span=locate?step.hold*.75:step.hold;
-      track.time=Math.max(track.time,track.end*smooth(between(displayed,step.start,step.start+span)));
+      const progress=smooth(between(displayed,step.start,step.start+span));
+      // Rewind the captions over the stationary dock before the cards return.
+      if(locate && reversing && !reduced.matches)goal=track.time=track.end*progress;
+      else track.time=Math.max(track.time,track.end*progress);
       if(locate && track.time<track.end){
         const alpha=smooth(track.time/track.end);
         for(const label of scene.querySelectorAll(':scope > p,.dock-progress > *'))paint(label,'opacity',alpha);
@@ -336,7 +353,11 @@
       const step=sceneMap.get(scene.id);
       track.time=Math.max(track.time,track.end*smooth(between(displayed,step.start,step.start+.25)));
     }
-    if(!ready && reverseLimit<1)track.time=Math.min(track.time,track.end*reverseLimit);
+    if(reverseLimit<1){
+      const cap=track.end*smooth(reverseLimit);
+      track.time=Math.min(track.time,cap);
+      goal=Math.min(goal,cap);
+    }
     if(track.time!==goal)schedule();
     for(const k of track.keys){
       const q=between(track.time,k.start,k.start+k.duration);
@@ -505,12 +526,13 @@
     const cy=pad?mix(pad.y/layout.sy,540,fit):540;
     // Close the sides before the last corners to avoid thin remnants of dark hair.
     const wrap=layout.mobile && previous ? smooth(between(t,.54,.75)) : 0;
-    const width=mix(shots.sample(u,aperture.width)*mix(inkX*size,1,fit),1920+4/layout.sx,wrap);
+    const width=pad && !previous ? shots.sample(u,aperture.first) :
+      mix(shots.sample(u,aperture.width)*mix(inkX*size,1,fit),1920+4/layout.sx,wrap);
     if(wrap)paint(previous.firstElementChild,'opacity',1-wrap);
     const height=shots.sample(u,aperture.height)*mix(inkY*size,1,fit);
     const radius=shots.sample(u,aperture.radius)*mix(size,1,fit);
-    // Even on an immediate reversal no unmasked headline can leak through.
-    if(t<end)paint(scene.querySelector('[data-name^="Посадка /"]'),'visibility','hidden');
+    // Close the text with the mask instead of dropping a composed title in one frame.
+    paint(scene.querySelector('[data-name^="Посадка /"]'),'opacity',smooth(between(u,.80,1)));
     if(t<end)paint(scene,'clip-path',roundedWindow(cx,cy,width,height,0,radius*inkX,radius*inkY));
   }
   const bg=layer(byId('city'),'634:13055'),street=layer(byId('city'),'634:13056');
@@ -530,11 +552,11 @@
     if(!playing && !tilePoster.naturalWidth)return;
     const source=playing?frame:tilePoster;
     if(playing)frameContext.drawImage(tileFilm,0,0);
-    const w=640*inkY,h=360*inkX;
+    const w=640*inkY,h=360*inkX,dw=tiles.canvas.width/3,dh=tiles.canvas.height/3;
     for(let i=0;i<tileTargets.length;i++){
       const target=tileTargets[i];
       tiles.drawImage(source,(i%2)*640+(640-w)*tileFocus[i],(i>>1)*360+(360-h)/2,
-        w,h,(target%3)*640,Math.floor(target/3)*360,640,360);
+        w,h,(target%3)*dw,Math.floor(target/3)*dh,dw,dh);
     }
   }
   tilePoster.addEventListener('load',drawCityTiles);
@@ -544,36 +566,48 @@
       tileFilm.requestVideoFrameCallback(paintFrame);
     };
     tileFilm.requestVideoFrameCallback(paintFrame);
-  }else tileFilm.addEventListener('timeupdate',drawCityTiles);
+  }else{
+    let raf=0,last=-1;
+    const paintFrame=()=>{
+      if(tileFilm.paused || document.hidden)return;
+      if(tileFilm.currentTime!==last){drawCityTiles();last=tileFilm.currentTime;}
+      raf=requestAnimationFrame(paintFrame);
+    };
+    tileFilm.addEventListener('playing',()=>{cancelAnimationFrame(raf);paintFrame();});
+  }
   tileFilm.addEventListener('error',drawCityTiles);
   walkFilm.addEventListener('playing',()=>walkFilm.classList.add('playing'));
   walkFilm.addEventListener('error',()=>walkFilm.classList.remove('playing'));
-  // Reserve the two posters before either film can occupy the connection.
-  function bufferWalk(){
-    if(walkFilm.hasAttribute('src'))return;
-    for(const still of [tilePoster,street.querySelector('img')]){
-      still.fetchPriority='high';
-      still.loading='eager';
-    }
-    if(reduced.matches)return;
-    walkFilm.preload='auto';
-    walkFilm.src=walkFilm.dataset.loop;
-  }
-  let videoMode=0;
-  function cityVideos(mode){
-    if(reduced.matches || document.hidden)mode=0;
-    if(videoMode===mode)return;
-    videoMode=mode;
-    for(const video of [walkFilm,tileFilm]){
-      const on=mode===2 || (mode===1 && video===walkFilm);
-      if(!on){video.pause();continue;}
-      if(!video.paused)continue;
+  const films=[walkFilm,tileFilm];
+  let cityPlaying=false;
+  // Fetch both ahead of the reveal, including when returning from the buttons.
+  // Playback belongs to the media clock, never to scroll or the counter.
+  function bufferCity(){
+    if(reduced.matches || walkFilm.hasAttribute('src'))return;
+    for(const video of films){
       video.muted=true;
-      if(!video.hasAttribute('src'))video.src=video.dataset.loop;
-      video.play().catch(()=>{}); // The corresponding WebP stays visible if autoplay is blocked.
+      video.preload='auto';
+      video.src=video.dataset.loop;
     }
-    if(reduced.matches)drawCityTiles();
   }
+  function resumeCity(){
+    if(!cityPlaying || document.hidden || reduced.matches)return;
+    for(const video of films){
+      if(video.paused && !video.error)video.play().catch(()=>{}); // Keep its poster if autoplay is blocked.
+    }
+  }
+  function cityVideos(visible){
+    const active=visible && !reduced.matches && !document.hidden;
+    if(cityPlaying===active)return;
+    cityPlaying=active;
+    if(active)resumeCity();
+    else{
+      for(const video of films)video.pause();
+      if(reduced.matches)drawCityTiles();
+    }
+  }
+  // Recover from a system pause or blocked autoplay on the next gesture.
+  for(const name of ['pointerdown','keydown','wheel'])window.addEventListener(name,resumeCity,{passive:true});
   const total=layer(byId('city'),'634:13060');
   const people=new Intl.NumberFormat('en-US');
   function setCount(number){
@@ -966,7 +1000,7 @@
       if (!visible.has(node)) { node.inert=true;node.classList.remove('is-visible','entered'); }
     }
   }
-  let displayed=0,filtered=0,stamp=0,snap=true;
+  let displayed=0,filtered=0,stamp=0,snap=true,scrubZone=0,damping=57;
   let previousPosition=-1;
   const turnRate={fits:.026,kits:.021,demo:.021};
   let turnScene='',turnTime=0,lastTurn=null;
@@ -1083,11 +1117,11 @@
       return (elapsed-extra*between(elapsed,Math.min(a,b),Math.max(a,b)+extra))/ms;
     };
   }
-  function turn(span,dir,y){
+  function turn(span,dir,origin=displayed){
     const {left,right,ms}=span;
     // On entry from a free-scrolling section the camera can lag scrollY.
     // Continue from the visible frame instead of cutting to the edge.
-    const from=y<span.low || y>span.high ? displayed : clamp(y,span.edge,right);
+    const from=origin<span.low || origin>span.high ? origin : clamp(origin,span.edge,right);
     // When leaving the first card backwards, finish on the complete
     // headset or USB-C shot, never on a partly opened aperture.
     const to=dir>0?right:span.edge;
@@ -1095,8 +1129,10 @@
     if(reduced.matches || Math.abs(to-from)<.001){
       ride=null;scrollTo(0,rest*height);snap=true;schedule();return;
     }
-    const duration=span.story && dir<0?ms*.68:ms;
-    glide(to,clamp(duration*Math.abs(to-from)/(right-left),145,Math.max(1250,ms)),true,from);
+    // Use the same time per unit on the way back and on interrupted turns.
+    // The lead-in to the first mask and the lens is normally scrubbed by hand.
+    const duration=ms*Math.abs(to-from)/(right-left);
+    glide(to,clamp(duration,80,ms*(right-span.edge)/(right-left)+240),true,from);
     if(span===cameraEntry)slowLensOpening(ride);
     ride.span=span;
     ride.rest=rest;
@@ -1106,7 +1142,7 @@
     const y=scrollY/height,eps=1.5/height;
     if(ride){
       if(!repeat && dir!==Math.sign(ride.to-ride.from)){
-        if(ride.span)turn(ride.span,dir,ride.span.story?displayed:y);
+        if(ride.span)turn(ride.span,dir);
         else glide(ride.from,550);
       }
       return true;
@@ -1149,7 +1185,9 @@
           return true;
         }
       }
-      turn(span,dir,y);
+      // A scrollbar can land in the dialogue from several chapters away.
+      // Settle that slide from its native position, not the distant old shot.
+      turn(span,dir,span.story?y:displayed);
       return true;
     }
     return false;
@@ -1229,23 +1267,41 @@
   window.addEventListener('touchmove',e=>{
     if(!swipe||!e.cancelable||e.touches.length!==1)return;
     const dx=swipe.x-e.touches[0].clientX,dy=swipe.y-e.touches[0].clientY;
-    if(swipe.handled){e.preventDefault();return;}
-    if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
     const sideways=Math.abs(dx)>Math.abs(dy);
     const distance=sideways?dx:dy;
-    if(!ride && inParticles(swipe.start,Math.sign(distance))){
+    if(swipe.handled){
+      e.preventDefault();
+      if(ride?.span){
+        // A finger can change direction before it leaves the glass. Ignore
+        // small tremors, but let a deliberate reversal take over this frame.
+        const dir=Math.sign(ride.to-ride.from);
+        if(swipe.peak==null || dir*(distance-swipe.peak)>0)swipe.peak=distance;
+        if(dir*(distance-swipe.peak)<-22){turn(ride.span,-dir);swipe.peak=distance;}
+      }
+      return;
+    }
+    if(Math.abs(distance)<5)return;
+    if(ride){
+      e.preventDefault();
+      if(Math.abs(distance)>=12){
+        swipe.peak=distance;
+        swipe.handled=stepInput(Math.sign(distance),Math.abs(distance)/height,false);
+      }
+      return;
+    }
+    if(inParticles(swipe.start,Math.sign(distance))){
       e.preventDefault();
       scrubParticles(swipe.start+distance/height);
       return;
     }
-    if(inStory(swipe.start) && (ride?.span?.story || (distance>0
-      ? swipe.start<foundNumber-1.5/height : swipe.start>dialogueStops[0]+1.5/height))){
+    if(inStory(swipe.start) && (distance>0
+      ? swipe.start<foundNumber-1.5/height : swipe.start>dialogueStops[0]+1.5/height)){
       e.preventDefault();
       if(Math.abs(distance)>=12)swipe.handled=stepInput(Math.sign(distance),Math.abs(distance)/height,false);
       return;
     }
     if(sideways){
-      if(!ride && inPan(swipe.start,Math.sign(dx))){
+      if(inPan(swipe.start,Math.sign(dx))){
         e.preventDefault();panTo(swipe.start+dx/height);return;
       }
       // A horizontal drag on either 3D band belongs to its rotation control.
@@ -1273,28 +1329,29 @@
     const comparison=sceneMap.get('kits'),faq=sceneMap.get('faq');
     const open=sceneMap.get('open-ear'),fits=sceneMap.get('fits');
     const from=swipe.start;
-    let destination;
-    if(dy>0){
-      if(from>=comparison.start+comparison.hold-.002 && from<faq.start)destination='faq';
-      if(from>=open.start-.002 && from<fits.start)destination='fits';
-    }else{
-      if(from>comparison.start+comparison.hold && from<faq.start+faq.hold)destination='kits';
-      if(from>open.start+open.hold && from<fits.start+.08)destination='open-ear';
-    }
-    // No inertial skip or snap between Locate, Align and Charge.
-    if(!sideways && !destination && from>=fits.start && from<comparison.start+comparison.hold){
-      e.preventDefault();
-      scrollTo(0,(from+dy/height)*height);
-      return;
-    }
-    if(!sideways && !ride && destination){
-      if(swipe.list?.scrollTop>0)return;
-      e.preventDefault();
-      if(Math.abs(dy)<12)return;
-      swipe.handled=true;
-      const to=destination==='kits'?comparison.start+comparison.hold-.04:anchor(destination);
-      glide(to,clamp(Math.abs(to-displayed)*815,265,850),false,displayed);
-      return;
+    if(!sideways){
+      const edge=comparison.start+comparison.hold;
+      const toFits=dy>0 ? from>=open.start-.002 && from<fits.start :
+        from>open.start+open.hold && from<fits.start+.08;
+      const toFAQ=dy>0 ? from>=edge-.002 && from<faq.start :
+        from>edge && from<faq.start+faq.hold;
+      if(toFits || toFAQ){
+        if(swipe.list?.scrollTop>0)return;
+        e.preventDefault();
+        if(Math.abs(dy)<12)return;
+        swipe.handled=true;
+        swipe.peak=dy;
+        const span=toFits?cardSpan('open-ear',850):cardSpan('kits',670);
+        if(toFAQ)span.back=edge-.04;
+        turn(span,Math.sign(dy));
+        return;
+      }
+      // A long swipe can land at either edge without skipping a card.
+      if(from>=fits.start && from<edge){
+        e.preventDefault();
+        scrollTo(0,clamp(from+dy/height,anchor('open-ear'),anchor('faq'))*height);
+        return;
+      }
     }
     if(stepInput(Math.sign(distance),Math.abs(distance)/height,false)){
       swipe.handled=true;e.preventDefault();
@@ -1317,17 +1374,29 @@
     else if(target!==lastNative)headerHidden=target>lastNative && (target>.015 || returning || headerHidden);
     if(target!==lastNative)returning=target>0&&target<lastNative;
     lastNative=target;
-    const manual=(target>=ir.start-.001 && target<=at('open-ear')+sceneMap.get('open-ear').hold) ||
-      (layout.scrollFits && target>=at('fits') && target<=at('dock')+sceneMap.get('dock').hold);
+    // Catch up to the finger before switching from the damped camera to
+    // direct control. A boundary alone must not flush the accumulated lag.
+    const zone=target>=ir.start-.001 && target<=at('open-ear')+sceneMap.get('open-ear').hold ? 1 :
+      layout.scrollFits && target>=at('fits') && target<=at('dock')+sceneMap.get('dock').hold ? 2 : 0;
+    const manual=ride?.span?.story || (zone && (zone===scrubZone || Math.abs(target-displayed)<.066));
     const delta=now-stamp;stamp=now;
     if(manual||snap||reduced.matches||Math.abs(target-displayed)<.00025 && Math.abs(filtered-target)<.00025){
       displayed=filtered=target;
+      scrubZone=zone;
+      damping=zone?8:57;
     }else{
+      scrubZone=0;
       // Cascade two short low-pass filters. A pause must never bypass easing.
-      const dt=delta>100?16.67:Math.min(42,delta);
+      const dt=delta>100?16.67:Math.min(zone?24:42,delta);
       const heroT=displayed/steps[0].travel;
       const cityEase=smooth(between(heroT,.25,.38))*(1-smooth(between(heroT,1.32,1.47)));
-      const weight=1-Math.exp(-dt/(57+50*cityEase));
+      // Blend the response over several frames in either direction. A hard
+      // switch in damping would spend the whole backlog in the first frame.
+      const response=zone?8:57;
+      damping+=clamp(response-damping,-dt*.18,dt*.18);
+      const weight=1-Math.exp(-dt/(damping+50*cityEase));
+      // Drop residual momentum as soon as the target crosses the visible pose.
+      if((filtered-displayed)*(target-displayed)<0)filtered=displayed;
       filtered+=(target-filtered)*weight;
       displayed+=(filtered-displayed)*weight;
     }
@@ -1376,7 +1445,12 @@
     if(b && t>0 && !same){
       show(b.node,2,active===b);prepareCopy(b.node);
       const gate=coveringDock?1:(entrances[b.id]??1);
-      reverseLimit=between(t,Math.max(0,gate-.44),gate);
+      // In the spectrum wipes the outgoing lens panel covers the new one
+      // at the gate. Finish winding the new copy back before that hand-off.
+      if(!reduced.matches){
+        const wipe=b.id==='depth' || b.id==='infrared';
+        reverseLimit=wipe && reversing ? between(t,gate,1) : between(t,Math.max(0,gate-.44),gate);
+      }
       reveal(b.node,t>=gate||reduced.matches);
       transition(a.node,b.node,t);
     }
@@ -1385,9 +1459,8 @@
       paint(plate,'opacity',1-doorPhoto(t));
     }
     if(visible.has(dialogue))conversation(position);
-    // Start the eight neighbors just before the center pulls back.
-    const gridVisible=(a.id==='city' && t<.45) || (a.id==='hero' && t>.60);
-    cityVideos(gridVisible?2:a.id==='hero' && t>.36?1:0);
+    if((a.id==='hero' && t>0) || a.id==='city' || a.id==='main-button')bufferCity();
+    cityVideos((a.id==='city' && t<.51) || (a.id==='hero' && t>.29));
     inspectClip.hidden=!(a.id==='hero' && t===0 && hasExterior());
     if(reduced.matches){
       if(active.id in rotationLabels)rotation(active.node,0);
@@ -1410,7 +1483,7 @@
   const loader=byId('preloader'), hero=byId('hero'), cloud=loader.querySelector('canvas');
   const introCounter=layer(loader,'634:12835'), metal=loader.querySelector('.signal-product');
   const captions=[layer(loader,'655:13108'),...loader.querySelectorAll(':scope > .copy, .loading-progress > .copy')];
-  let heroDirty=true,heroPose,drawSignal,streetPrimed=false,labels;
+  let heroDirty=true,heroPose,drawSignal,labels;
   // Only the scan and counter run at 2×. At 100% the hero takes over
   // at 1×, including the crossfade, waves, type and navigation.
   const loaderRate=2, loaderEnd=12000, labelEntrance=150;
@@ -1429,10 +1502,6 @@
         shots.paint('hero',null,0);
         heroDirty=false;
       }
-    }
-    if(!streetPrimed && ms>3200){
-      streetPrimed=true;
-      bufferWalk();
     }
     const ink=introCounter.querySelector('.copy-line');
     const value=String(Math.min(100,Math.floor(ms/120))).padStart(3,'0');
@@ -1478,7 +1547,6 @@
     clearTimeout(signalTimeout);
     if(!location.hash || location.hash==='#hero'){
       if(!reduced.matches)shots.primeTurn();
-      bufferWalk();
     }
     intro=false;drawSignal=null;cloud.width=cloud.height=0;
     window.SenseNavigation.dock();document.documentElement.style.overflow='';schedule();
@@ -1494,6 +1562,7 @@
     snap=true;
     if(id==='demo')window.dispatchEvent(new Event('sense-demo'));
     const top=(mark??(step.start+Math.min(.035,step.hold/2)))*height;
+    previousPosition=-1;
     headerHidden=id!=='hero';lastNative=Math.round(top)/height;
     window.scrollTo({top,behavior:'instant'});lastNative=scrollY/height;schedule();
     focusTarget=focus?id:'';focusEdge=edge;
@@ -1597,7 +1666,7 @@
   window.addEventListener('sense-model',()=>{heroDirty=true;previousPosition=-1;schedule();});
   document.addEventListener('visibilitychange',()=>{
     lastTurn=null;
-    if(document.hidden)cityVideos(0);
+    if(document.hidden)cityVideos(false);
     else{previousPosition=-1;schedule();}
   });
   reduced.addEventListener('change',()=>{

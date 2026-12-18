@@ -65,7 +65,7 @@ window.SenseSignal = async function (canvas) {
     let orange=false;
     ctx.fillStyle='#fff';
     const dot=(x,y,d,a,color)=>{
-      if (a<.003) return;
+      if (a<.003 || Math.abs(x)>(w+d)*.5+1 || Math.abs(y)>(h+d)*.5+1) return;
       if (orange!==color) {orange=color;ctx.fillStyle=color?'#ff6319':'#fff';}
       ctx.globalAlpha=a;
       ctx.fillRect(x-d*.5,y-d*.5,d,d);
@@ -74,9 +74,16 @@ window.SenseSignal = async function (canvas) {
       const t=Math.max(0,(time-2880)/2400);
       for(const p of station) {
         if(time<=p.at)continue;
-        const to=p.to, q=ease((t-p.start)/(p.end-p.start)), f=Math.sin(Math.PI*q);
-        // Merge duplicate returns before the reading pause to avoid a brightness step.
+        const to=p.to;
         const edge=arch<sy ? ease(Math.min(p.y,1080-p.y)/135) : 1;
+        // Before the morph these points have no displacement. Skip the
+        // trigonometry and the cropped wings of the station on narrow screens.
+        if (t<=p.start) {
+          dot((p.x-960)*arch,(p.y-540)*arch,p.d*arch,p.alpha*edge*ease((time-p.at)/p.duration),to.orange);
+          continue;
+        }
+        const q=ease((t-p.start)/(p.end-p.start)), f=Math.sin(Math.PI*q);
+        // Merge duplicate returns before the reading pause to avoid a brightness step.
         const alpha=mix(p.alpha*edge,to.alpha,q)*ease((time-p.at)/p.duration)*(p.extra?1-ease((q-.84)/.16):1);
         const x=mix((p.x-960)*arch,(to.x-960)*type,q)+p.dx*arch*f;
         const y=mix((p.y-540)*arch,(to.y-540)*type,q)+p.dy*arch*f;
