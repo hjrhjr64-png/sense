@@ -34,18 +34,19 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%23101110'/%3E%3Ctext x='32' y='47' text-anchor='middle' font-family='Arial' font-size='44' font-weight='700' fill='white'%3ES%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/archivo-numbers.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=sense-paper-1"><link rel="stylesheet" href="responsive.css?v=sense-hero-space-1">
+<link rel="stylesheet" href="style.css?v=sense-slide-2"><link rel="stylesheet" href="responsive.css?v=sense-hero-space-1">
+<link rel="preload" as="image" imagesrcset="assets/clip-249-1480.webp 1480w, assets/clip-249.webp?v=sense-metal2 2160w" imagesizes="(max-width:599px) and (max-aspect-ratio:28/25) min(171.795vw, 84vh), 2160px" fetchpriority="high">
 <link rel="preload" href="fonts/inter-regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/inter-medium.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/inter-bold.woff2" as="font" type="font/woff2" crossorigin>
 <script defer src="signal.js?v=sense-station-crop-2"></script>
 <script defer src="assets/lidar.js?v=finish5"></script>
-<script defer src="product-3d.js?v=sense-axis-1"></script>
+<script defer src="product-3d.js?v=sense-pose-3"></script>
 <script defer src="layout.js?v=sense-optics-height-1"></script>
 <script defer src="shots.js?v=sense-story-sync-1"></script>
 <script defer src="controls.js?v=sense-dock-cards-1"></script>
-<script defer src="navigation.js?v=sense-loops-1"></script>
-<script defer src="motion.js?v=sense-scroll-1"></script>
+<script defer src="navigation.js?v=sense-nav-3"></script>
+<script defer src="motion.js?v=sense-scroll-5"></script>
 </head><body>
 <a class="skip" href="#faq">Skip the product presentation</a>
 <main id="experience"><div class="viewport"><div class="stage">
@@ -203,7 +204,9 @@
   <div class="optic-surface">
     <picture>
       <source media="(max-width: 420px) and (max-resolution: 3dppx), (max-width: 620px) and (max-resolution: 2dppx)" srcset="assets/bike-cam-1920.webp?v=bike4k-2">
-      <img class="optic-view" src="assets/bike-cam.webp?v=bike4k-2" loading="lazy" alt="Orange bicycle on the riverside">
+      <source media="(max-width: 490px) and (max-resolution: 3dppx), (max-width: 780px) and (max-height: 1090px) and (max-resolution: 2dppx)" srcset="assets/bike-cam-2304.webp">
+      <source media="(max-width: 1600px) and (max-height: 900px) and (max-resolution: 2dppx), (max-width: 1030px) and (max-height: 1450px) and (max-resolution: 2dppx)" srcset="assets/bike-cam-3200.jpg">
+      <img class="optic-view" decoding="async" src="assets/bike-cam.webp?v=bike4k-2" loading="lazy" alt="Orange bicycle on the riverside">
     </picture>
     <div class="optic-field"></div>
     <div class="lens-card">
@@ -227,7 +230,9 @@
   <div class="optic-surface">
     <picture>
       <source media="(max-width: 420px) and (max-resolution: 3dppx), (max-width: 620px) and (max-resolution: 2dppx)" srcset="assets/bike-depth-1920.webp?v=optics4k">
-      <img class="optic-view" src="assets/bike-depth.webp?v=optics4k" loading="lazy" alt="Depth map of the bicycle and the riverside railings">
+      <source media="(max-width: 490px) and (max-resolution: 3dppx), (max-width: 780px) and (max-height: 1090px) and (max-resolution: 2dppx)" srcset="assets/bike-depth-2304.webp">
+      <source media="(max-width: 1600px) and (max-height: 900px) and (max-resolution: 2dppx), (max-width: 1030px) and (max-height: 1450px) and (max-resolution: 2dppx)" srcset="assets/bike-depth-3200.jpg">
+      <img class="optic-view" decoding="async" src="assets/bike-depth.webp?v=optics4k" loading="lazy" alt="Depth map of the bicycle and the riverside railings">
     </picture>
     <div class="optic-field"></div>
     <div class="lens-card">
@@ -251,7 +256,9 @@
   <div class="optic-surface">
     <picture>
       <source media="(max-width: 420px) and (max-resolution: 3dppx), (max-width: 620px) and (max-resolution: 2dppx)" srcset="assets/bike-ir-1920.webp?v=optics4k">
-      <img class="optic-view" src="assets/bike-ir.webp?v=optics4k" loading="lazy" alt="Infrared point cloud outlining the bicycle">
+      <source media="(max-width: 490px) and (max-resolution: 3dppx), (max-width: 780px) and (max-height: 1090px) and (max-resolution: 2dppx)" srcset="assets/bike-ir-2304.webp">
+      <source media="(max-width: 1600px) and (max-height: 900px) and (max-resolution: 2dppx), (max-width: 1030px) and (max-height: 1450px) and (max-resolution: 2dppx)" srcset="assets/bike-ir-3200.jpg">
+      <img class="optic-view" decoding="async" src="assets/bike-ir.webp?v=optics4k" loading="lazy" alt="Infrared point cloud outlining the bicycle">
     </picture>
     <div class="optic-field"></div>
     <div class="lens-card">

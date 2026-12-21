@@ -7,7 +7,31 @@
   const resetLayer=style=>{
     style.clipPath='';style.maskImage='';style.opacity='';style.zIndex='4';
   };
+  // The lens labels, counter and masks can move over an unchanged product.
+  // Cache only single clip poses. Multi-part shots still render every turn.
+  let lastClip;
+  function collect(submit){
+    let shots;
+    return {
+      begin(){
+        if(!studio.has('shell')&&!studio.has('clip'))return false;
+        resetLayer(studio.canvas.style);
+        shots=[];return true;
+      },
+      draw(shot){shots.push(shot);},
+      end(){
+        const {w:width,h:height}=window.SenseLayout;
+        const ratio=devicePixelRatio;
+        const clip=shots.length===1 && shots[0].parts[0][0]==='clip' && shots[0].parts.length===1;
+        const key=clip?JSON.stringify([width,height,ratio,shots[0]]):null;
+        if(key && key===lastClip && studio.canvas.style.visibility==='visible')return;
+        lastClip=key;
+        submit({shots,width,height,ratio});
+      }
+    };
+  }
   function posters(has,redraw=true){
+    lastClip=null;
     const classes=document.documentElement.classList;
     classes.toggle('has-shell',has('shell'));
     classes.toggle('has-clip',has('clip'));
@@ -16,7 +40,7 @@
     if(redraw)window.dispatchEvent(new Event('sense-model'));
   }
   function launch(canvas){
-    return render(canvas,studio,wanted,background,resetLayer,posters);
+    return render(canvas,studio,wanted,background,collect,posters);
   }
   if(background){
     // The exported model scripts publish their data on window.
@@ -46,7 +70,7 @@
     if(location.protocol==='file:' || !window.Worker || !window.OffscreenCanvas || !window.ImageBitmapRenderingContext){
       launch(canvas);return;
     }
-    let worker,output,groups=[],shots,busy=false,pending,first=true,settle;
+    let worker,output,groups=[],busy=false,pending,first=true,settle;
     const has=name=>groups.includes(name);
     function fallback(){
       if(worker){
@@ -82,6 +106,7 @@
     worker.onmessage=({data})=>{
       if(data.fallback){fallback();return;}
       if(data.groups){
+        lastClip=null;
         groups=data.groups;
         canvas.hidden=data.hidden;
         if(data.engine)canvas.dataset.engine=data.engine;
@@ -99,20 +124,13 @@
       if(pending){const frame=pending;pending=null;send(frame);}
       else {settle?.();settle=null;}
     };
-    Object.assign(studio,{has,
+    Object.assign(studio,collect(frame=>{
+      canvas.style.visibility=frame.shots.length?'visible':'hidden';
+      send(frame);
+    }),{has,
       prepare(group){
         if(wanted.has(group))return;
         wanted.add(group);worker.postMessage({group});
-      },
-      begin(){
-        if(!has('shell')&&!has('clip'))return false;
-        resetLayer(canvas.style);
-        shots=[];return true;
-      },
-      draw(shot){shots.push(shot);},
-      end(){
-        canvas.style.visibility=shots.length?'visible':'hidden';
-        send({shots,width:innerWidth,height:innerHeight,ratio:devicePixelRatio});
       },
       presented(){
         if(busy&&canvas.style.visibility==='visible')return new Promise(resolve=>{
@@ -123,7 +141,7 @@
     });
     for(const group of wanted)worker.postMessage({group});
   }
-})(async function render(canvas,studio,wanted,background,resetLayer,posters){
+})(async function render(canvas,studio,wanted,background,collect,posters){
   'use strict';
   const paths = {
     shell:'assets/models/shell.js', clip:'assets/models/clip.js',
@@ -147,7 +165,8 @@
     if(background)self.postMessage({fallback:true});
     else canvas.hidden=true;
   }
-  const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
+  // Use the existing turn sequence and posters on software-only renderers.
+  const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance',failIfMajorPerformanceCaveat:true});
   if(!context || !window.DecompressionStream || (background&&!self.createImageBitmap))return unsupported();
   // Start the exterior alongside Three and the light maps. The exported
   // script can finish before the renderer is ready to decode its data.
@@ -168,7 +187,7 @@
   camera.up.set(0,0,1);
   const closeUp = camera.clone();
   const products = new Map(), actors = new Map(), coverMaterials = new Set();
-  let renderer, tracks, jawPivot, physicalWidth, physicalHeight, currentFrame = -1;
+  let renderer, tracks, jawPivot, physicalWidth, physicalHeight, pixelRatio, currentFrame = -1;
   let calls = 0, triangles = 0, primeClip = false;
   function environmentMap(){
     const width=400,height=200, pixels=new Float32Array(width*height*4);
@@ -600,9 +619,10 @@
   }
   function begin(w=innerWidth,h=innerHeight,ratio=window.devicePixelRatio){
     if(!renderer||(!available('shell')&&!available('clip')))return false;
-    if(w!==physicalWidth || h!==physicalHeight){
-      physicalWidth=w;physicalHeight=h;
-      renderer.setPixelRatio(Math.min(ratio || 1,1.6,2304/w));
+    const density=Math.min(ratio || 1,1.6,2304/w);
+    if(w!==physicalWidth || h!==physicalHeight || pixelRatio!==density){
+      physicalWidth=w;physicalHeight=h;pixelRatio=density;
+      renderer.setPixelRatio(density);
       renderer.setSize(w,h,false);
     }
     if(primeClip){
@@ -613,7 +633,6 @@
     }
     renderer.setScissorTest(false);
     renderer.clear(); renderer.info.reset(); calls=triangles=0;
-    if(!background)resetLayer(canvas.style);
     return true;
   }
   // The slot center follows the layout grid. Millimetres project isotropically,
@@ -675,7 +694,12 @@
     wanted.add(group);
     request(group);
   }
-  Object.assign(studio,{begin,draw,end,prepare,has:available});
+  const commands=background?{begin,draw,end}:collect(({shots,width,height,ratio})=>{
+    if(!begin(width,height,ratio))return;
+    for(const shot of shots)draw(shot);
+    end();
+  });
+  Object.assign(studio,commands,{prepare,has:available});
   if(earlyShell){
     window.SenseGeometry.receive(...earlyShell);
     earlyShell=null;

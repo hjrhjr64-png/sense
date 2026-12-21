@@ -81,7 +81,11 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .has-shell .front-backup,.has-clip .front-backup,
 .has-shell :is(#main-button,#voice-button,#spring-clip,#usb-c) [data-poster="clip"],
 .has-clip [data-poster="clip"], .has-accessories [data-poster="accessories"] { display:none !important; }
-.floating-header { z-index:12; pointer-events:none; transition:translate .44s cubic-bezier(.33,0,.15,1); }
+.floating-header {
+  z-index:12; pointer-events:none; translate:0 0;
+  transition:translate .56s cubic-bezier(.32,0,.22,1);
+}
+.floating-header[inert] { translate:0 var(--hide-y,-105%); }
 .floating-header nav { pointer-events:auto; }
 [data-name="Navigation"] { overflow:hidden; }
 .nav-toggle { position:absolute; width:44px; height:44px; right:4px; top:50%; translate:0 -50%; border-radius:50%; display:grid; place-content:center; background:#ff5a16; }
@@ -294,7 +298,11 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 }
 .tag.threshold { translate:0 calc(84px - var(--door-frame-bottom,84px)); }
 .scanner.number { left:1484px; top:417px; width:168px; height:159px; --corner:19px; color:#ff6524; }
-.scanner i { position:absolute; left:2%; right:2%; top:50%; height:2px; background:#ff6524; box-shadow:0 0 12px #ff692244; }
+.scanner i { position:absolute; inset:0 2%; }
+.scanner i::before {
+  content:""; position:absolute; left:0; right:0; top:50%; height:2px;
+  background:#ff6524; box-shadow:0 0 12px #ff692244;
+}
 .scanner b { left:12px; bottom:-46px; }
 
 @media (prefers-reduced-motion:no-preference) {

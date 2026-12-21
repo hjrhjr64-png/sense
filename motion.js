@@ -121,7 +121,6 @@
         window.SenseNavigation.prepareLabels(scene);
       }
     }
-    window.SenseNavigation.fold(scrollY>0,true);
     window.SenseNavigation.resize();
     const sx=viewport.clientWidth/1920,sy=height/1080;
     scale=Math.min(sx,sy);
@@ -248,16 +247,17 @@
   }
   // Entry is a scroll threshold, but the animation runs to completion on its own.
   const entrances={
-    'main-button':.89,'voice-button':.84,'spring-clip':.86,'usb-c':.87,
+    'main-button':.69,'voice-button':.64,'spring-clip':.64,'usb-c':.64,
     camera:.86,depth:.18,infrared:.18,
     'spatial-audio':.96,'voice-control':.96,'bone-conduction':.96,'open-ear':.96,
     fits:.86,dock:.81,alignment:.94,charging:.86,kits:.88
   };
-  function reveal(scene,ready){
+  function reveal(scene,ready,approach=1){
     if(!(scene.id in entrances))return;
+    const hardware=scene.querySelector('.hardware-copy');
     if(!scene.dataset.timed){
       scene.dataset.timed='true';
-      let delay=scene.querySelector('.hardware-copy')?160:0;
+      let delay=0;
       const optics=scene.classList.contains('optics');
       for(const row of scene.querySelectorAll('.copy-line')){
         const label=row.closest('.copy');
@@ -279,7 +279,7 @@
         if(row.closest('.inset-badge'))start=935;
         row.classList.add('rise-in');
         row.style.setProperty('--delay',start+'ms');
-        delay+=88;
+        delay+=hardware?32:88;
       }
     }
     scene.classList.toggle('entered',ready);
@@ -289,11 +289,11 @@
     if(!track){
       const keys=[];
       const add=(node,start,duration,apply)=>keys.push({node,start,duration,apply});
-      if(scene.querySelector('.hardware-copy')){
+      if(hardware){
         add(scene,0,320,(el,q)=>{track.veil=q;});
       }
       const power=!!scene.querySelector('.dock-details');
-      const duration=power?280:scene.matches('.optics')?400:scene.matches(frameCopy)?385:scene.id==='kits'?390:590;
+      const duration=hardware?365:power?280:scene.matches('.optics')?400:scene.matches(frameCopy)?385:scene.id==='kits'?390:590;
       for(const row of scene.querySelectorAll('.rise-in')){
         add(row,parseFloat(row.style.getPropertyValue('--delay')),duration,(el,q)=>{
           el.style.transform='translateY('+130*(1-q)+'%)';
@@ -334,6 +334,13 @@
         (layout.scrollFits && scene.id==='dock' && !ready))track.time=goal;
     else if(!lastVisible.has(scene))track.time=0;
     else track.time+=clamp(goal-track.time,-dt,dt);
+    // Start the captions during the turn. Even a fast swipe must land
+    // on a readable card when the model reaches its final pose.
+    if(hardware && ready){
+      const start=entrances[scene.id];
+      const landing=scene.id==='main-button'?.89:.845;
+      track.time=Math.max(track.time,track.end*smooth(between(approach,start,landing)));
+    }
     // On a brisk pass finish the callouts within the still range.
     // Mouse, touch and keyboard remain free to reverse at any point.
     if(ready && scene===currentBase && scene.querySelector('.dock-details')){
@@ -456,7 +463,7 @@
       const bar=el.querySelector('i');
       // Keep the doorway bracketed until the sign becomes the next target.
       el.style.opacity=i?frame:frame*(1-smooth(between(number,0,.035)));
-      bar.style.top=(50+44*Math.cos(2*Math.PI*sweep))+'%';
+      bar.style.transform='translateY('+44*Math.cos(2*Math.PI*sweep)+'%)';
       bar.style.opacity=el.querySelector('b').style.opacity=beam;
 
       // A pause on each side of the pointer separates it from scan and speech.
@@ -544,15 +551,60 @@
   const tileFocus=[.64,.405,.20,.33,.45,.68,.50,.59];
   // Map each source clip to a grid cell. Row three shows cane, station, bridge.
   const tileTargets=[0,1,2,3,5,6,7,8];
-  const frame=document.createElement('canvas');
-  frame.width=1280;frame.height=1440;
-  const frameContext=frame.getContext('2d',{alpha:false});
+  // Upload the movie once. Copy each crop on the GPU without reading a video
+  // frame back through a second full-size 2D canvas on the main thread.
+  let movieCanvas;
+  function citySurface(){
+    const surface=document.createElement('canvas');
+    const gl=surface.getContext('webgl2',{alpha:false,antialias:false,depth:false,failIfMajorPerformanceCaveat:true});
+    if(!gl)return null;
+    const texture=gl.createTexture(),read=gl.createFramebuffer();
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,read);
+    gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+    surface.setAttribute('aria-hidden','true');
+    const fallback=()=>{
+      surface.remove();movieCanvas=null;drawMovie=null;
+      return false;
+    };
+    surface.addEventListener('webglcontextlost',fallback);
+    surface.hidden=true;movieCanvas=surface;
+    let initialized=false;
+    tiles.canvas.after(surface);
+    return (w,h,dw,dh)=>{
+      if(surface.width!==dw*3 || surface.height!==dh*3){
+        surface.width=dw*3;surface.height=dh*3;
+      }
+      try{
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tileFilm);
+      }catch{return fallback();}
+      if(!initialized){
+        if(gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)return fallback();
+        initialized=true;
+      }
+      for(let i=0;i<tileTargets.length;i++){
+        const cell=tileTargets[i],left=(cell%3)*dw,top=(3-Math.floor(cell/3))*dh;
+        const x=(i%2)*640+Math.round((640-w)*tileFocus[i]),y=(i>>1)*360+Math.round((360-h)/2);
+        // Texture rows start at the top of the video, the GL canvas at the bottom.
+        gl.blitFramebuffer(x,y,x+Math.round(w),y+Math.round(h),left,top,left+dw,top-dh,gl.COLOR_BUFFER_BIT,gl.LINEAR);
+      }
+      surface.hidden=false;
+      return true;
+    };
+  }
+  let drawMovie;
   function drawCityTiles(){
-    const playing=!reduced.matches && !tileFilm.paused && tileFilm.readyState>=2;
-    if(!playing && !tilePoster.naturalWidth)return;
-    const source=playing?frame:tilePoster;
-    if(playing)frameContext.drawImage(tileFilm,0,0);
+    const playing=cityPlaying && !reduced.matches && !tileFilm.paused && tileFilm.readyState>=2;
     const w=640*inkY,h=360*inkX,dw=tiles.canvas.width/3,dh=tiles.canvas.height/3;
+    if(playing){
+      if(drawMovie===undefined)drawMovie=citySurface();
+      if(drawMovie?.(w,h,dw,dh))return;
+    }else{
+      if(movieCanvas)movieCanvas.hidden=true;
+      if(!tilePoster.naturalWidth)return;
+    }
+    const source=playing?tileFilm:tilePoster;
     for(let i=0;i<tileTargets.length;i++){
       const target=tileTargets[i];
       tiles.drawImage(source,(i%2)*640+(640-w)*tileFocus[i],(i>>1)*360+(360-h)/2,
@@ -738,6 +790,7 @@
     const {mobile,sx:ax,sy:ay,doorScale,doorX,doorY,doorZoom}=layout;
     const k=mobile?Math.max(1,layout.doorSpread/11.6):1;
     const leaving=t<.58;
+    let lastColour;
     for(let i=0;i<samples.length;i++){
       const d=samples[i];
       if(leaving && t<d.start)continue;
@@ -766,7 +819,9 @@
         py=mix(py,dy,gather)+Math.sin(a*1.3)*curl;
         if(mobile)alpha*=1-.53*gather;
       }
-      context.fillStyle=colour;context.globalAlpha=alpha;
+      if(px>1920 || py>1080 || px+size*inkX<0 || py+size*inkY<0)continue;
+      if(colour!==lastColour){context.fillStyle=colour;lastColour=colour;}
+      context.globalAlpha=alpha;
       context.fillRect(px,py,size*inkX,size*inkY);
     }
     context.globalAlpha=1;
@@ -814,7 +869,7 @@
       for(const child of a.children)paint(child,'opacity',1-smooth(between(t,0,fade)));
       for(const child of b.children){
         const poster=child.hasAttribute('data-poster');
-        paint(child,'opacity',poster?smooth(t):smooth(between(t,.77,.84)));
+        paint(child,'opacity',poster?smooth(t):smooth(between(t,.64,.74)));
       }
       return;
     }
@@ -995,7 +1050,7 @@
     visible = new Set();
   }
   function commitVisible() {
-    studio.start?.();
+    if(!intro || drawSignal)studio.start?.();
     for (const node of lastVisible) {
       if (!visible.has(node)) { node.inert=true;node.classList.remove('is-visible','entered'); }
     }
@@ -1091,7 +1146,7 @@
   }
   // Keep the original scroll length. Each gesture plays one interval,
   // independent of the distance travelled by a wheel or finger.
-  const storySpans=[1520,scanDuration(2680),800,scanDuration(2420)].map((ms,i)=>{
+  const storySpans=[1840,scanDuration(2680),800,scanDuration(2420)].map((ms,i)=>{
     const left=dialogueStops[i],right=dialogueStops[i+1];
     return {story:true,ms,left,right,edge:left,back:left,forward:right,
       low:i===0?storyStart:left,high:right};
@@ -1103,12 +1158,11 @@
     ...portraits.slice(0,-1).map(id=>cardSpan(id,820))
   ];
   const reverseSpans=spans.slice().reverse();
-  function slowLensOpening(ride){
-    // Add time only where the glass moves. On reversal, budget just the
-    // remaining fraction, keeping the pullback and the landing unchanged.
-    const {edge,right}=cameraEntry,{from,to,ms}=ride;
-    const [start,end]=shots.lensOpen.map(t=>mix(edge,right,t));
-    const extra=720*Math.abs(between(to,start,end)-between(from,start,end));
+  // The added time belongs to a specific interval of the scroll path.
+  // On reversal, budget only the fraction still ahead of the playhead.
+  function stretchInterval(ride,start,end,addedMs){
+    const {from,to,ms}=ride;
+    const extra=addedMs*Math.abs(between(to,start,end)-between(from,start,end));
     if(!extra)return;
     const a=ms*between(start,from,to),b=ms*between(end,from,to);
     ride.ms+=extra;
@@ -1133,7 +1187,14 @@
     // The lead-in to the first mask and the lens is normally scrubbed by hand.
     const duration=ms*Math.abs(to-from)/(right-left);
     glide(to,clamp(duration,80,ms*(right-span.edge)/(right-left)+240),true,from);
-    if(span===cameraEntry)slowLensOpening(ride);
+    if(span===cameraEntry){
+      const [start,end]=shots.lensOpen.map(t=>mix(span.edge,span.right,t));
+      stretchInterval(ride,start,end,720);
+    }else if(span===storySpans[0]){
+      // Give VOICE ASSIST a readable beat before LISTENING and the question.
+      const first=at('dialogue-1');
+      stretchInterval(ride,mix(entrance.start+entrance.hold,first,.82),mix(first,askDoor,.08),1000);
+    }
     ride.span=span;
     ride.rest=rest;
     if(span.story)ride.y=scrollY;
@@ -1360,9 +1421,21 @@
   // A click is not a scroll cancellation. A scrollbar drag is detected in rideFrame.
   window.addEventListener('pointerdown',()=>{wheelStep=null;});
   const siteHeader=document.querySelector('[data-name="SENSE / Site header"]');
-  siteHeader.addEventListener('transitionend',event=>{
-    if(event.target===siteHeader && event.propertyName==='translate' && headerHidden)window.SenseNavigation.fold(true,true);
-  });
+  // Measure travel from the last turning point. Fractional trackpad deltas
+  // and a little spring-back at the end of a swipe must not flip the bar.
+  let headerOrigin=0;
+  function trackHeader(target){
+    if(target<=0){
+      headerHidden=false;
+      headerOrigin=0;
+    }else if(headerHidden){
+      headerOrigin=Math.max(headerOrigin,target);
+      if((headerOrigin-target)*height>=22){headerHidden=false;headerOrigin=target;}
+    }else{
+      headerOrigin=Math.min(headerOrigin,target);
+      if((target-headerOrigin)*height>=40){headerHidden=true;headerOrigin=target;}
+    }
+  }
   const inspectClip=document.querySelector('.inspect-clip');
   function update(now) {
     request=0;
@@ -1370,15 +1443,15 @@
     if(!fontsReady)return;
     if (intro) { playIntro(now); commitVisible(); return; }
     const target=clamp(rideFrame(now)??scrollY/height,0,length+.001);
-    if(target<=0)headerHidden=false;
-    else if(target!==lastNative)headerHidden=target>lastNative && (target>.015 || returning || headerHidden);
+    trackHeader(target);
     if(target!==lastNative)returning=target>0&&target<lastNative;
     lastNative=target;
     // Catch up to the finger before switching from the damped camera to
     // direct control. A boundary alone must not flush the accumulated lag.
     const zone=target>=ir.start-.001 && target<=at('open-ear')+sceneMap.get('open-ear').hold ? 1 :
       layout.scrollFits && target>=at('fits') && target<=at('dock')+sceneMap.get('dock').hold ? 2 : 0;
-    const manual=ride?.span?.story || (zone && (zone===scrubZone || Math.abs(target-displayed)<.066));
+    const gap=Math.abs(target-displayed);
+    const manual=ride?.span?.story || (zone && gap<(zone===scrubZone ? .094:.066));
     const delta=now-stamp;stamp=now;
     if(manual||snap||reduced.matches||Math.abs(target-displayed)<.00025 && Math.abs(filtered-target)<.00025){
       displayed=filtered=target;
@@ -1398,11 +1471,17 @@
       // Drop residual momentum as soon as the target crosses the visible pose.
       if((filtered-displayed)*(target-displayed)<0)filtered=displayed;
       filtered+=(target-filtered)*weight;
-      displayed+=(filtered-displayed)*weight;
+      // A late frame must not spend the entire scroll backlog in one pose.
+      // Keep direct navigation and deliberate long scrollbar jumps responsive.
+      const limit=Math.max(.094,(gap-1)*.16);
+      displayed+=clamp((filtered-displayed)*weight,-limit,limit);
     }
     snap=false;
     if(displayed!==target)schedule();
-    const position=length-displayed<.6/height?length:displayed;
+    // With a fast Home gesture the rendered scene can lag behind scrollY.
+    window.SenseNavigation.present(headerHidden,target*height<=1 && displayed<.12);
+    // Some engines round a scroll destination down to the next CSS pixel.
+    const position=length-displayed<1.1/height?length:displayed;
     const i=steps.findIndex((s,k)=>k===steps.length-1 || position<steps[k+1].start-.00001);
     const a=steps[i], b=steps[i+1];
     const t=b?between(position,a.start+a.hold,a.start+a.hold+a.travel):0;
@@ -1414,14 +1493,7 @@
       updateModels(a,b,t);
       return;
     }
-    const header=siteHeader;
-    if(header)prepareCopy(header);
-    if(header){
-      header.style.translate=headerHidden?'0 var(--hide-y,-160%)':'0 0';
-      header.inert=headerHidden;
-      // Collapse only after the full navigation is above the viewport.
-      if(!headerHidden || reduced.matches)window.SenseNavigation.fold(target>0,reduced.matches);
-    }
+    prepareCopy(siteHeader);
     if(a.id==='hero' && t>0)studio.prepare('clip');
     else if(position!==previousPosition)prepareModels(a.id);
     const previous=steps[i-1];
@@ -1451,7 +1523,7 @@
         const wipe=b.id==='depth' || b.id==='infrared';
         reverseLimit=wipe && reversing ? between(t,gate,1) : between(t,Math.max(0,gate-.44),gate);
       }
-      reveal(b.node,t>=gate||reduced.matches);
+      reveal(b.node,t>=gate||reduced.matches,t);
       transition(a.node,b.node,t);
     }
     if(a.id==='entrance'&&!reduced.matches){
@@ -1563,7 +1635,7 @@
     if(id==='demo')window.dispatchEvent(new Event('sense-demo'));
     const top=(mark??(step.start+Math.min(.035,step.hold/2)))*height;
     previousPosition=-1;
-    headerHidden=id!=='hero';lastNative=Math.round(top)/height;
+    headerHidden=id!=='hero';headerOrigin=Math.round(top)/height;
     window.scrollTo({top,behavior:'instant'});lastNative=scrollY/height;schedule();
     focusTarget=focus?id:'';focusEdge=edge;
     return true;
@@ -1651,17 +1723,34 @@
     const back=y===lastNative?returning:y<lastNative;
     stepInput(back?-1:1,0,false);
   });
-  window.addEventListener('resize',()=>{
-    let pos=lastNative||scrollY/height;
+  let resizeTimer;
+  function fitViewport(keepMotion){
+    const w=viewport.clientWidth,h=viewport.clientHeight;
+    if(w===layout.w && h===height && devicePixelRatio===lastRatio)return;
+    lastRatio=devicePixelRatio;
+    let pos=keepMotion?scrollY/height:lastNative||scrollY/height;
     const step=sceneMap.get('fits'),oldDock=at('dock'),oldHold=step.hold;
     const progress=between(pos,step.start+oldHold,oldDock);
-    snap=true;size();
+    if(!keepMotion)snap=true;
+    size();
     if(oldDock!==at('dock')){
       if(pos>=oldDock)pos+=at('dock')-oldDock;
       else if(progress>0)pos=step.start+step.hold+progress*step.travel;
       else if(pos>step.start)pos=step.start+Math.min(pos-step.start,step.hold);
     }
     scrollTo(0,pos*height);lastNative=scrollY/height;if(ride)ride.y=scrollY;
+    if(!keepMotion)headerOrigin=lastNative;
+  }
+  let lastRatio=devicePixelRatio;
+  window.addEventListener('resize',()=>{
+    clearTimeout(resizeTimer);
+    // Browser bars resize the visual viewport many times during one swipe.
+    // Keep the scroll unit and the render target stable until the bars settle.
+    const w=viewport.clientWidth,h=viewport.clientHeight;
+    const bars=layout.scrollFits && w===layout.w && (w/h<=1.12)===layout.mobile &&
+      Math.abs(h-height)<height*.24 && devicePixelRatio===lastRatio;
+    if(bars)resizeTimer=setTimeout(()=>fitViewport(true),140);
+    else fitViewport(false);
   });
   window.addEventListener('sense-model',()=>{heroDirty=true;previousPosition=-1;schedule();});
   document.addEventListener('visibilitychange',()=>{

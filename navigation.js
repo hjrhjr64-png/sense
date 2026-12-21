@@ -19,31 +19,84 @@
   }
   header.append(panel);toggle.setAttribute('aria-controls',panel.id);
   panel.addEventListener('click',()=>close());
-  let isOpen=false,lastFold=0;
-  function update(fold){
-    lastFold=fold;
-    const sample=window.SenseShots.sample;
-    const compact=fold>=.68;
-    if(!compact||header.inert)isOpen=false;
-    const {sx,scale}=window.SenseLayout;
-    const width=sample(fold,[1816*sx/scale,1100,675,396,239,155]);
-    const ink=sample(fold,[16,16,146,255,255,255]);
-    nav.style.backgroundColor='rgba(16,17,16,'+Math.min(1,fold*2)+')';
-    for(const text of nav.querySelectorAll('[data-name="Brand / SENSE"] p, [data-name="Links / Center"] p')){
-      text.style.color='rgb('+ink+','+ink+','+ink+')';
+  let isOpen=false,inner=false,waiting=false;
+  let opening=[];
+  function cancelOpening(){
+    for(const animation of opening)animation.cancel();
+    opening=[];
+  }
+  // Start at the exact capsule geometry. Only the masks and the positions
+  // move, so the wordmark and the labels retain their natural proportions.
+  function expand(){
+    const dx=(1816*window.SenseLayout.sx/window.SenseLayout.scale-155)/2;
+    const move={duration:720,easing:'cubic-bezier(.32,0,.2,1)'};
+    const fade={duration:280,delay:345,fill:'backwards'};
+    opening=[
+      nav.animate([{clipPath:'inset(4px '+dx+'px round 28px)'},{clipPath:'inset(0px 0px round 30px)'}],move),
+      nav.animate([{backgroundColor:'#101110'},{backgroundColor:'transparent'}],310),
+      brand.animate([{transform:'translateX('+(dx+13)+'px)'},{transform:'translateX(0)'}],move),
+      brand.animate([{color:'#fff'},{color:'#101010'}],285),
+      demo.animate([{transform:'translateX('+(-dx)+'px)',clipPath:'inset(2px 4px 2px 127px round 24px)'},
+        {transform:'translateX(0)',clipPath:'inset(0px 0px 0px 0px round 24px)'}],move),
+      demo.firstElementChild.animate([{opacity:0},{opacity:1}],fade),
+      links.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],fade)
+    ];
+  }
+  function shape(capsule,animate=false){
+    if(inner===capsule)return;
+    inner=capsule;
+    if(window.SenseLayout.compact)return;
+    const focus=header.contains(document.activeElement);
+    cancelOpening();
+    update();
+    if(animate && !reduced.matches)expand();
+    if(focus && !capsule)brand.focus({preventScroll:true});
+  }
+  // Leave the full bar intact until it clears the viewport. A reversal
+  // during its exit must bring back only the capsule on inner scenes.
+  function present(hidden,atTop){
+    waiting=false;
+    if(hidden){
+      if(!header.inert){close();header.inert=true;}
+      return;
     }
-    const height=sample(fold,[60,58.88,56.8,54.24,52.8,52]);
-    nav.style.width=width+'px';nav.style.height=height+'px';
-    brand.style.top=(height-48)/2+'px';brand.style.left=(-17+13*fold)+'px';
-    links.style.left=(width-492)/2+'px';links.style.top=(height-44)/2+'px';
-    links.style.opacity=String(sample(fold,[1,.45,0,0,0,0]));
-    links.inert=fold>.32;demo.inert=fold>.30;
-    demo.style.visibility=compact?'hidden':'visible';
-    demo.style.top=(height-44)/2-2*(1-fold)+'px';
-    demo.style.height=(48-4*fold)+'px';
-    demo.style.width=sample(fold,[175,175,114.737,67.579,44,44])+'px';
-    demo.style.right=(4*fold)+'px';demo.style.left='auto';
-    demo.firstElementChild.style.opacity=String(sample(fold,[1,.85,0,0,0,0]));
+    if(atTop){
+      shape(false,true);
+    }else if(header.inert && !inner){
+      if(!window.SenseLayout.compact && header.getAnimations().some(a=>a.transitionProperty==='translate')){
+        waiting=true;return;
+      }
+      shape(true);
+    }
+    if(header.inert)header.inert=false;
+  }
+  function exited(event){
+    if(event.target!==header || event.propertyName!=='translate' || !header.inert)return;
+    shape(true);
+    if(waiting){waiting=false;header.inert=false;}
+  }
+  header.addEventListener('transitionend',exited);
+  header.addEventListener('transitioncancel',exited);
+  function update(){
+    const {sx,scale}=window.SenseLayout;
+    const compact=inner || window.SenseLayout.compact;
+    if(!compact || header.inert)isOpen=false;
+    const width=compact?155:1816*sx/scale;
+    nav.style.backgroundColor=compact?'#101110':'transparent';
+    nav.style.width=width+'px';
+    nav.style.height=compact?'52px':'60px';
+    brand.style.top=compact?'2px':'6px';
+    brand.style.left=compact?'-4px':'-17px';
+    brand.style.color=compact?'white':'#101010';
+    brand.querySelector('p').style.color='inherit';
+    for(const text of links.querySelectorAll('p'))text.style.color='#101010';
+    links.style.left=(width-492)/2+'px';
+    links.style.top='8px';
+    links.style.visibility=demo.style.visibility=compact?'hidden':'visible';
+    links.inert=demo.inert=compact;
+    demo.style.top='6px';
+    demo.style.right='0';
+    demo.style.left='auto';
     toggle.hidden=!compact;panel.inert=!isOpen;
     panel.setAttribute('aria-hidden',String(!isOpen));
     toggle.setAttribute('aria-expanded',String(isOpen));
@@ -52,30 +105,14 @@
   }
   function close(focus=false){
     if(!isOpen)return;
-    isOpen=false;update(lastFold);
+    isOpen=false;update();
     if(focus)toggle.focus({preventScroll:true});
   }
-  toggle.addEventListener('click',()=>{isOpen=!isOpen;update(lastFold);if(isOpen)panel.querySelector('a').focus({preventScroll:true});});
+  toggle.addEventListener('click',()=>{isOpen=!isOpen;update();if(isOpen)panel.querySelector('a').focus({preventScroll:true});});
   nav.addEventListener('click',e=>{if(e.target.closest('a'))close();});
   document.addEventListener('pointerdown',e=>{if(!header.contains(e.target))close();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')close(true);});
   header.addEventListener('focusout',e=>{if(e.relatedTarget && !header.contains(e.relatedTarget))close();});
-  let foldFrame=0,destination=0,progress=0;
-  function fold(collapsed,instant){
-    const goal=Number(collapsed||window.SenseLayout.compact);
-    if(header.inert && isOpen)close();
-    if(destination===goal && (!instant || progress===goal))return;
-    destination=goal;cancelAnimationFrame(foldFrame);
-    if(instant){progress=goal;update(goal);return;}
-    let last=performance.now();
-    function advance(now){
-      const step=Math.max(0,now-last)/510;
-      progress=goal?Math.min(1,progress+step):Math.max(0,progress-step);
-      last=now;update(progress*progress*(3-2*progress));
-      if(progress!==goal)foldFrame=requestAnimationFrame(advance);
-    }
-    foldFrame=requestAnimationFrame(advance);
-  }
   // The same inline glyphs own the resting and moving states. Replacing
   // separate glyph runs with a kerned string at rest shifts ink in WebKit.
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -112,7 +149,8 @@
     const trigger=e.target.closest(action);
     if(trigger?.matches(':focus-visible'))roll(trigger);
   });
-  window.SenseNavigation={fold,close,resize:()=>update(lastFold),prepareLabels(root){
+  reduced.addEventListener('change',cancelOpening);
+  window.SenseNavigation={close,present,resize(){cancelOpening();update();},prepareLabels(root){
     root.querySelectorAll(action).forEach(prepare);
   },dock(){
     if(header.parentElement!==stage){stage.append(header);header.classList.add('floating-header');}
