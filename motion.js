@@ -1557,7 +1557,6 @@
     if(position!==previousPosition)reversing=position<previousPosition;
     reverseLimit=1;
     show(a.node,1,same||active===a);prepareCopy(a.node);reveal(a.node,true);
-    if(a.id==='city' || (reduced.matches && b?.id==='city' && t>0))setCount(47000000);
     if(a.id==='main-button')a.node.querySelector('.front-backup').hidden=true;
     if(b && t>0 && !same){
       show(b.node,2,active===b);prepareCopy(b.node);
@@ -1571,6 +1570,7 @@
       reveal(b.node,t>=gate||reduced.matches,t);
       transition(a.node,b.node,t);
     }
+    if(a.id==='city' || (reduced.matches && b?.id==='city' && t>0))setCount(47000000);
     if(a.id==='entrance'&&!reduced.matches){
       if(contours.length)scatter(1);
       paint(plate,'opacity',1-doorPhoto(t));
