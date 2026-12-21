@@ -1644,7 +1644,7 @@
     const value=String(Math.min(100,Math.floor(ms/120))).padStart(3,'0');
     if(ink.textContent!==value)ink.textContent=value;
     // Let the exterior start first. Use the rest of the intro to buffer both films.
-    if(elapsed>1600 && drawSignal)warmCity();
+    if(drawSignal && elapsed>1600 && (hasExterior() || elapsed>4500))warmCity();
     if(ms<=loaderEnd)drawSignal?.(ms,layout,heroPose);
     // Keep the metal exactly registered from the final dots to the paper.
     cloud.style.opacity=String(1-q(9960,12000));
@@ -1864,7 +1864,10 @@
   });
   document.addEventListener('keydown',e=>{if(intro && ['Escape','Tab','PageDown',' ','ArrowDown'].includes(e.key))finishIntro();});
   size();stage.classList.add('ready');
-  if(layout.scrollFits)primeMobile();
+  if(layout.scrollFits){
+    if(location.hash || reduced.matches)primeMobile();
+    else setTimeout(primeMobile,950);
+  }
   // Reserve the initial connection for the intro and the exterior of the clip.
   for(const id of ['hero','city','main-button','sound-map','kits','faq','demo']){
     const node=byId(id);
