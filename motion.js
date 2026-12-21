@@ -598,17 +598,18 @@
   function drawCityTiles(){
     const playing=cityPlaying && !reduced.matches && !tileFilm.paused && tileFilm.readyState>=2;
     // The mobile movie and the still use different sizes of the same 2 × 4 grid.
-    const sw=(playing?tileFilm.videoWidth:tilePoster.naturalWidth)/2;
-    const sh=(playing?tileFilm.videoHeight:tilePoster.naturalHeight)/4;
+    const poster=tilePoster.naturalWidth?tilePoster:quickGrid;
+    const sw=(playing?tileFilm.videoWidth:poster.naturalWidth)/2;
+    const sh=(playing?tileFilm.videoHeight:poster.naturalHeight)/4;
     const w=sw*inkY,h=sh*inkX,dw=tiles.canvas.width/3,dh=tiles.canvas.height/3;
     if(playing){
       if(drawMovie===undefined)drawMovie=citySurface();
       if(drawMovie?.(sw,sh,w,h,dw,dh))return;
     }else{
       if(movieCanvas)movieCanvas.hidden=true;
-      if(!tilePoster.naturalWidth)return;
+      if(!poster.naturalWidth)return;
     }
-    const source=playing?tileFilm:tilePoster;
+    const source=playing?tileFilm:poster;
     for(let i=0;i<tileTargets.length;i++){
       const target=tileTargets[i];
       tiles.drawImage(source,(i%2)*sw+(sw-w)*tileFocus[i],(i>>1)*sh+(sh-h)/2,
@@ -710,23 +711,70 @@
   // Use the approved scanner SVG as a set of destinations, not a second cloud.
   let inkX=1,inkY=1,contours=[];
   let contoursRequested=false;
+  function useContours(points){
+    if(!points.length || contours.length)return;
+    contours=points;
+    // Give every remaining return a nearby location on the same edges.
+    const count=contours.length;
+    for(let i=count;i<samples.length;i++){
+      const [x,y]=contours[i%count],d=samples[i];
+      contours.push([x+2.4*Math.cos(d.phase),y+2.4*Math.sin(d.phase)]);
+    }
+    byId('entrance').classList.add('live-returns');
+    schedule();
+  }
   function prepareContours(){
     if(contoursRequested)return;
     contoursRequested=true;
     if(!reduced.matches)irPreview.src='assets/bike-ir-preview.webp';
+    if(contours.length)return;
     fetch('assets/entrance-contours.svg').then(r=>r.text()).then(svg=>{
-      contours=[...svg.matchAll(/M([\d.]+) ([\d.]+)H/g)].map(([,x,y])=>[+x,+y]);
-      if(contours.length){
-        // Give every remaining return a nearby location on the same edges.
-        const count=contours.length;
-        for(let i=count;i<samples.length;i++){
-          const [x,y]=contours[i%count],d=samples[i];
-          contours.push([x+2.4*Math.cos(d.phase),y+2.4*Math.sin(d.phase)]);
-        }
-        byId('entrance').classList.add('live-returns');
-        schedule();
-      }
+      useContours([...svg.matchAll(/M([\d.]+) ([\d.]+)H/g)].map(([,x,y])=>[+x,+y]));
     }).catch(()=>{}); // The original still is also the offline fallback.
+  }
+
+  // One small request covers the first swipe, even when full images and
+  // meshes are still queued. Keep original images, alt text and crop rules.
+  const quickGrid=new Image(),quickIR=new Image();
+  function primeMobile(){
+    fetch('assets/mobile-previews.json',{priority:'high'}).then(r=>r.json()).then(({images,door})=>{
+      const src=name=>'data:image/webp;base64,'+images[name];
+      const underlay=(node,name,img=node)=>{
+        if(img.complete && img.naturalWidth)return;
+        node.style.backgroundImage='url("'+src(name)+'")';
+        img.addEventListener('load',()=>node.style.removeProperty('background-image'),{once:true});
+      };
+      if(!tilePoster.naturalWidth){
+        quickGrid.onload=drawCityTiles;
+        quickGrid.src=src('city-surround');
+      }
+      underlay(street,'city-walk',street.querySelector('img'));
+      const lobby=dialogue.querySelector('[data-name="SENSE / entrance"]');
+      underlay(lobby,'entrance',lobby.querySelector('img'));
+      for(const img of stage.querySelectorAll('[data-poster] img,img[data-poster]')){
+        const name=img.src.split('/').pop().split('.')[0];
+        if(images[name])underlay(img,name);
+      }
+      for(const [id,key] of [['camera','cam'],['depth','depth'],['infrared','ir']]){
+        const img=byId(id).querySelector('.optic-view');
+        underlay(img.parentNode,'bike-'+key+'-preview',img);
+      }
+      if(layout.mobile){
+        for(const id of portraits){
+          const img=byId(id).firstElementChild.querySelector('img');
+          underlay(img.parentNode,'headset-preview',img);
+        }
+      }
+      quickIR.src=src('bike-ir-preview');
+      // The same scan endpoints as entrance-contours.svg, in tenths of a pixel.
+      if(!contours.length){
+        const bytes=Uint8Array.from(atob(door),c=>c.charCodeAt(0));
+        const points=new DataView(bytes.buffer);
+        useContours(Array.from({length:bytes.length/4},(_,i)=>
+          [points.getUint16(i*4,true)/10,points.getUint16(i*4+2,true)/10]));
+      }
+      schedule();
+    }).catch(()=>{}); // Full assets and the SVG still work independently.
   }
 
   // Read the same cover crop that is visible on the page. A cell of the
@@ -736,7 +784,7 @@
   let field=null;
   function prepareField(){
     if(reduced.matches || !layout.optics || field?.crop===layout.optics)return;
-    const source=irImage.complete&&irImage.naturalWidth?irImage:irPreview;
+    const source=irImage.complete&&irImage.naturalWidth?irImage:irPreview.naturalWidth?irPreview:quickIR;
     if(!source.naturalWidth)return;
     const {w,h,optics:crop}=layout;
     const canvas=document.createElement('canvas');
@@ -1816,6 +1864,7 @@
   });
   document.addEventListener('keydown',e=>{if(intro && ['Escape','Tab','PageDown',' ','ArrowDown'].includes(e.key))finishIntro();});
   size();stage.classList.add('ready');
+  if(layout.scrollFits)primeMobile();
   // Reserve the initial connection for the intro and the exterior of the clip.
   for(const id of ['hero','city','main-button','sound-map','kits','faq','demo']){
     const node=byId(id);

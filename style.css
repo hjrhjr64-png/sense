@@ -189,7 +189,8 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 }
 /* The decoder stays behind the centre tile, inside the viewport even at 3×. */
 .city-tiles video { position:absolute; top:50%; left:50%; width:1px; height:1px; }
-[data-name="SENSE / walk"] { overflow:clip; }
+[data-name="SENSE / walk"] { overflow:clip; background-position:42% center; background-size:cover; }
+[data-poster] img,img[data-poster] { background-size:100% 100%; background-repeat:no-repeat; }
 [data-name="SENSE / walk"] > :is(img,video) {
   object-fit:cover; scale:var(--fill-x,1) var(--fill-y,1); transform-origin:42% 50%;
 }
@@ -404,7 +405,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 }
 /* The static renders use the same 360 × 510 projection as lensPose. */
 .lens-art img {
-  position:absolute; scale:none; height:auto; left:50%; top:50%;
+  position:absolute; scale:none; height:auto; aspect-ratio:360 / 510; left:50%; top:50%;
   translate:-50% -50%; width:min(calc(100cqw * 360 / 350),calc(100cqh * 360 / 510));
 }
 .lens-info { padding-top:min(2.4dvh,26px); }
