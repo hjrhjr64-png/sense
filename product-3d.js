@@ -11,22 +11,25 @@
   // Cache only single clip poses. Multi-part shots still render every turn.
   let lastClip;
   function collect(submit){
-    let shots;
+    let shots,bands;
     return {
-      begin(){
+      begin(movingBands=false){
         if(!studio.has('shell')&&!studio.has('clip'))return false;
         resetLayer(studio.canvas.style);
-        shots=[];return true;
+        bands=movingBands;shots=[];return true;
       },
       draw(shot){shots.push(shot);},
       end(){
         const {w:width,h:height}=window.SenseLayout;
-        const ratio=devicePixelRatio;
+        // Bound the transparent render target on high-density phones and tablets.
+        const ratio=window.SenseLayout.scrollFits
+          ? Math.min(devicePixelRatio,1.35,Math.sqrt(820000/(width*height)))
+          : devicePixelRatio;
         const clip=shots.length===1 && shots[0].parts[0][0]==='clip' && shots[0].parts.length===1;
         const key=clip?JSON.stringify([width,height,ratio,shots[0]]):null;
         if(key && key===lastClip && studio.canvas.style.visibility==='visible')return;
         lastClip=key;
-        submit({shots,width,height,ratio});
+        submit({shots,width,height,ratio,bands});
       }
     };
   }
@@ -70,7 +73,7 @@
     if(location.protocol==='file:' || !window.Worker || !window.OffscreenCanvas || !window.ImageBitmapRenderingContext){
       launch(canvas);return;
     }
-    let worker,output,groups=[],busy=false,pending,first=true,settle;
+    let worker,output,groups=[],busy=false,pending,drawingBands,first=true,settle;
     const has=name=>groups.includes(name);
     function fallback(){
       if(worker){
@@ -101,6 +104,7 @@
       // Never build up a queue of obsolete poses on a slow GPU.
       if(busy){pending=frame;return;}
       busy=true;
+      drawingBands=frame.bands;
       worker.postMessage(frame);
     }
     worker.onmessage=({data})=>{
@@ -114,7 +118,10 @@
         else posters(has);
         return;
       }
-      if(data.image)output.transferFromImageBitmap(data.image);
+      if(data.image){
+        canvas.classList.toggle('has-bands',drawingBands);
+        output.transferFromImageBitmap(data.image);
+      }
       busy=false;
       if(canvas.style.visibility==='visible'){
         canvas.dataset.drawCalls=data.calls;
@@ -694,8 +701,9 @@
     wanted.add(group);
     request(group);
   }
-  const commands=background?{begin,draw,end}:collect(({shots,width,height,ratio})=>{
+  const commands=background?{begin,draw,end}:collect(({shots,width,height,ratio,bands})=>{
     if(!begin(width,height,ratio))return;
+    canvas.classList.toggle('has-bands',bands);
     for(const shot of shots)draw(shot);
     end();
   });

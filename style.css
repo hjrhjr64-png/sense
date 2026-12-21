@@ -77,6 +77,12 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 [data-name="Navigation"] { --text-x:1; --text-y:1; transform:translate(-50%,-50%) scale(var(--ink-x,1),var(--ink-y,1)) !important; }
 .wordmark > .copy-mask, #demo input { scale:var(--text-x) var(--text-y); transform-origin:left top; }
 
+/* Translate the live bands with their cards even while the GPU is busy.
+   Keep the matching top view under the edge until the first live dock frame. */
+.stage.is-bands > .live-product:not(.has-bands),
+.stage:not(.is-bands) > .live-product.has-bands { visibility:hidden !important; }
+.stage.is-bands #dock > [data-poster],
+.stage:has(> .live-product.has-bands) #dock > [data-poster] { display:block !important; }
 .live-product { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; visibility:hidden; }
 .has-shell .front-backup,.has-clip .front-backup,
 .has-shell :is(#main-button,#voice-button,#spring-clip,#usb-c) [data-poster="clip"],

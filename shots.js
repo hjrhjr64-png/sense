@@ -165,14 +165,14 @@
     studio.draw({parts,cx,cy:y,unit:unit*k,az:a,el,focus,scissor});
   }
   function bandYaw(time){return time+(dragScene==='fits'?dragAngle:0);}
-  function bands(time,spread=0,x=0,offsetY=0){
+  function bands(time,spread=0,x=0){
     const angle=bandYaw(time);
     for(const [i,name] of ['fore','rear'].entries()){
       const fore=!i;
       const [center,cy,k]=L.band;
       const cx=L.mobile?center:480+960*i;
       studio.draw({parts:[[name]],cx:cx+x+(fore?-spread:spread),
-        cy:cy+(L.mobile?540*i:0)+offsetY,unit:790*k/(fore?201:208),
+        cy:cy+(L.mobile?540*i:0),unit:790*k/(fore?201:208),
         az:angle,el:20+(dragScene==='fits'?dragPitch:0),focus:fore?[0,-37,11]:[0,33,0]});
     }
   }
@@ -321,6 +321,9 @@
     const dragTarget=a==='open-ear'&&t?'fits':a;
     if(dragScene!==dragTarget){dragScene=dragTarget;dragAngle=dragPitch=0;}
     const sc=studio.canvas.style;
+    const movingBands=L.scrollFits && (a==='fits' || (a==='open-ear' && t>0));
+    stage.classList.toggle('is-bands',movingBands);
+    sc.translate=movingBands?fits.style.translate:'';
     // The mask passes between photographs only. Do not clear a full
     // WebGL framebuffer every frame while the studio is off screen.
     if(a==='spatial-audio'||a==='voice-control'||a==='bone-conduction'||
@@ -342,7 +345,7 @@
         strip=null;
       }
     }
-    if(!studio.begin())return;
+    if(!studio.begin(movingBands))return;
     if((a==='demo'||a==='faq')&&!studio.has('dock')){studio.end();return;}
     if(a==='hero'){
       sc.zIndex='0';
@@ -409,18 +412,13 @@
       studio.draw({parts:[['fore']],cx:mix(cx,x,turn),cy:mix(cy,y,ease(progress(t,0,.39))),unit:mix(size,pad?pad.width/20.89/L.scale:3.8,align),
         az:180+90*turn,el:39.5*(1-turn),focus:[0,mix(-37,2,turn),mix(11,3.5,turn)]});
       sc.zIndex='2';sc.opacity=String(sample(progress(t,.62,.955),[1,1,.72,.23,0,0,0]));
+    }else if(movingBands){
+      bands(angle);
     }else if(a==='open-ear'&&t){bands(angle,0,1920*(1-ease(t)));}
     else if(a==='fits'){
-      if(L.scrollFits){
-        const edge=1080*(1-t);
-        if(t)dock(0,'top',[0,edge,1920,1080-edge]);
-        bands(angle,0,0,-1080*t);
-      }else{
-        const width=1920*ease(progress(t,0,.80));
-        if(t)dock(0,'top',[960-width/2,0,width,1080]);
-        bands(angle,width/2);
-      }
-
+      const width=1920*ease(progress(t,0,.80));
+      if(t)dock(0,'top',[960-width/2,0,width,1080]);
+      bands(angle,width/2);
     }else if(a==='dock'){dock(progress(t,0,.93),'approach');}
     else if(a==='alignment'){dock(progress(t,0,.85),'seat');}
     else if(a==='charging'){
@@ -435,6 +433,7 @@
   let pointer=null;
   const inspect=document.querySelector('.inspect-clip');
   const stage=document.querySelector('.stage');
+  const fits=document.getElementById('fits');
   stage.addEventListener('pointerdown',event=>{
     const id=stage.dataset.current;
     const heroDrag=id==='hero' && event.target===inspect;
@@ -453,6 +452,12 @@
   });
   window.addEventListener('pointermove',event=>{
     if(!pointer||stage.dataset.current!==pointer.id)return;
+    const dx=event.clientX-pointer.x,dy=event.clientY-pointer.y;
+    if(event.pointerType==='touch' && !pointer.rotating){
+      if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
+      if(Math.abs(dy)>=Math.abs(dx)){pointer=null;return;}
+      pointer.rotating=true;
+    }
     if(pointer.handle){
       if(event.pointerId!==pointer.pointerId)return;
       pointer.dx=(event.clientX-pointer.x)*.42;
@@ -461,14 +466,7 @@
       window.dispatchEvent(new Event('sense-model'));
       return;
     }
-    const dx=event.clientX-pointer.x,dy=event.clientY-pointer.y;
-    if(pointer.id==='fits' && event.pointerType==='touch'){
-      if(!pointer.rotating){
-        if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
-        if(Math.abs(dy)>=Math.abs(dx)){pointer=null;return;}
-        pointer.rotating=true;
-      }
-    }else dragPitch=Math.max(-28,Math.min(28,pointer.e+dy*.15));
+    if(event.pointerType!=='touch')dragPitch=Math.max(-28,Math.min(28,pointer.e+dy*.15));
     dragScene=pointer.id;
     dragAngle=pointer.a+dx*.42;
     window.dispatchEvent(new Event('sense-model'));
