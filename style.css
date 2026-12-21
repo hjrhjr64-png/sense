@@ -189,6 +189,14 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 }
 /* The decoder stays behind the centre tile, inside the viewport even at 3×. */
 .city-tiles video { position:absolute; top:50%; left:50%; width:1px; height:1px; }
+/* Keep the still grid underneath until the first decoded frame. */
+.city-grid {
+  position:absolute; left:50%; top:50%; translate:-50% -50%;
+  width:var(--screen-w); height:var(--screen-h); object-fit:cover;
+  scale:calc(1 / var(--stage-x)) calc(1 / var(--stage-y)); pointer-events:none; opacity:0;
+}
+.stage[data-layout] .city-grid { scale:none; width:100%; height:100%; }
+.city-grid.playing { opacity:1; }
 [data-name="SENSE / walk"] { overflow:clip; background-position:42% center; background-size:cover; }
 [data-poster] img,img[data-poster] { background-size:100% 100%; background-repeat:no-repeat; }
 [data-name="SENSE / walk"] > :is(img,video) {

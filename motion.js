@@ -544,7 +544,7 @@
     if(t<end)paint(scene,'clip-path',roundedWindow(cx,cy,width,height,0,radius*inkX,radius*inkY));
   }
   const bg=layer(byId('city'),'634:13055'),street=layer(byId('city'),'634:13056');
-  // One 2×4 stream supplies the surrounding tiles. The center stays independent
+  // On large desktops one 2×4 stream supplies the surrounding tiles. The center stays independent
   // so the walk never restarts when the other clips become visible.
   const walkFilm=street.querySelector('video'), tileFilm=bg.querySelector('video');
   const tilePoster=bg.querySelector('img'), tiles=bg.querySelector('canvas').getContext('2d');
@@ -597,7 +597,7 @@
   let drawMovie;
   function drawCityTiles(){
     const playing=cityPlaying && !reduced.matches && !tileFilm.paused && tileFilm.readyState>=2;
-    // The mobile movie and the still use different sizes of the same 2 × 4 grid.
+    // The still and the desktop movie share the same 2 × 4 grid.
     const poster=tilePoster.naturalWidth?tilePoster:quickGrid;
     const sw=(playing?tileFilm.videoWidth:poster.naturalWidth)/2;
     const sh=(playing?tileFilm.videoHeight:poster.naturalHeight)/4;
@@ -635,20 +635,37 @@
   tileFilm.addEventListener('error',drawCityTiles);
   walkFilm.addEventListener('playing',()=>walkFilm.classList.add('playing'));
   walkFilm.addEventListener('error',()=>walkFilm.classList.remove('playing'));
-  const films=[walkFilm,tileFilm];
-  let cityPlaying=false;
-  // Fetch both ahead of the reveal, including when returning from the buttons.
-  // Playback belongs to the media clock, never to scroll or the counter.
+  // One native decoder on touch devices. No per-frame WebGL uploads, and
+  // a stalled or blocked stream leaves the whole poster visible underneath.
+  const gridFilm=byId('city').querySelector('.city-grid');
+  let films=[],cityPlaying=false;
+  gridFilm.addEventListener('playing',()=>{
+    if(!gridFilm.paused && gridFilm.readyState>=2)gridFilm.classList.add('playing');
+  });
+  for(const name of ['emptied','error','pause'])gridFilm.addEventListener(name,()=>{
+    if(gridFilm.paused || gridFilm.error)gridFilm.classList.remove('playing');
+  });
+  function fitGridFilm(){
+    const ratio=layout.w/height;
+    const variant=ratio<.61?'phone':ratio<1.04?'tablet':ratio<1.54?'land':'wide';
+    const src=gridFilm.dataset[variant];
+    if(gridFilm.getAttribute('src')===src)return;
+    gridFilm.classList.remove('playing');
+    gridFilm.src=src;
+    if(cityPlaying)resumeCity();
+  }
   function bufferCity(){
-    if(reduced.matches || walkFilm.hasAttribute('src'))return;
+    if(reduced.matches || films.length)return;
+    films=layout.scrollFits?[gridFilm]:[walkFilm,tileFilm];
     for(const video of films){
       video.muted=true;
       video.preload='auto';
-      video.src=layout.scrollFits?video.dataset.mobile:video.dataset.loop;
+      if(video===gridFilm)fitGridFilm();
+      else video.src=video.dataset.loop;
     }
   }
   function warmCity(){
-    if(!layout.scrollFits || walkFilm.hasAttribute('src'))return;
+    if(!layout.scrollFits || films.length)return;
     prepareImages(byId('city'));
     if(!navigator.connection?.saveData)bufferCity();
   }
@@ -685,7 +702,7 @@
     // The full-size film stays in the center while the neighbors enter.
     const grid=shots.sample(between(t,.75,1),[0,.10,.36,.63,.84,.97,1]);
     const magnification=3-2*grid;
-    for(const node of [street,bg])paint(node,'transform','scale('+magnification+')');
+    for(const node of [street,bg,gridFilm])paint(node,'transform','scale('+magnification+')');
     paint(layer(b,'634:13057'),'opacity',smooth(between(t,.63,.69)));
     const title=smooth(between(t,.63,.70)), corners=smooth(between(t,.68,.75));
     for(const line of b.querySelectorAll('.copy-line')){
@@ -1200,8 +1217,7 @@
     return {id,left,right,edge,ms,low:begin?left:step.start,high:next.start+next.hold,
       back:anchor(id),forward:anchor(next.id)};
   }
-  // Keep the original scroll length. Each gesture plays one interval,
-  // independent of the distance travelled by a wheel or finger.
+  // Timed dialogue steps for wheel, keyboard and partial slide settling.
   const storySpans=[1840,scanDuration(2680),800,scanDuration(2420)].map((ms,i)=>{
     const left=dialogueStops[i],right=dialogueStops[i+1];
     return {id:dialogueIds[i],story:true,ms,left,right,edge:left,back:left,forward:right,
@@ -1252,7 +1268,6 @@
       stretchInterval(ride,mix(entrance.start+entrance.hold,first,.82),mix(first,askDoor,.08),1000);
     }
     ride.span=span;
-    if(span.id==='infrared')ride.coast=true;
     ride.rest=rest;
     if(span.story)ride.y=scrollY;
   }
@@ -1375,110 +1390,76 @@
     }
     if(d && stepInput(d,e.key.startsWith('Arrow')?.05:1,e.repeat))e.preventDefault();
   });
-  // Touch moves between readable stops. The entrance tag and its first
-  // question are one continuous shot. Keep the existing timing for each scan.
-  const touchSteps=steps.filter(step=>step.id!=='dialogue-1');
-  const stop=step=>step.id==='hero'||step.id==='footer'?step.start:anchor(step.id);
-  const touchSpans=new Map([
-    ...spans.map(span=>[span.id,span]),
-    ['infrared',cardSpan('infrared',1840)],
-    ['sound-map',cardSpan('sound-map',1640)],
-    ['open-ear',cardSpan('open-ear',850)]
-  ]);
-  function touchPath(y,dir){
-    const eps=1.5/height;
-    // Use the entire still as a landing area, including rounded hash positions.
-    const i=touchSteps.findLastIndex(s=>dir>0?y>=s.start-eps:y>s.start+s.hold+eps);
-    const a=touchSteps[i],b=touchSteps[i+1];
-    if(!a || !b)return null;
-    const left=stop(a),right=stop(b);
-    return {left,right,dir,span:touchSpans.get(a.id)};
-  }
+  // Measure the drag in viewport units. Release velocity sets the braking
+  // distance independently of the size and number of scenes in the way.
   let swipe;
   window.addEventListener('touchstart',e=>{
     swipe=null;
-    if(ride?.coast)ride=null;
+    if(ride?.coast){
+      if(ride.span?.story)scrollTo(0,displayed*height);
+      ride=null;
+    }
     if(intro||navigating||e.touches.length!==1||
        e.target.closest('dialog,button:not([data-question],.inspect-clip),input,textarea,select,a:not([data-select-kit]),nav'))return;
     const {clientX:x,clientY:y}=e.touches[0];
-    swipe={x,y,start:scrollY/height,list:e.target.closest('.faq-list'),last:0,time:e.timeStamp,speed:0};
+    swipe={x,y,start:ride?displayed:scrollY/height,list:e.target.closest('.faq-list'),last:0,time:e.timeStamp,speed:0};
   },{passive:true});
   window.addEventListener('touchmove',e=>{
-    if(!swipe||!e.cancelable||e.touches.length!==1)return;
+    if(!swipe || !e.cancelable || e.touches.length!==1)return;
     const dx=swipe.x-e.touches[0].clientX,dy=swipe.y-e.touches[0].clientY;
     if(swipe.sideways==null){
       if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
-      swipe.sideways=Math.abs(dx)>Math.abs(dy);
-    }
-    const distance=swipe.sideways?dx:dy,dir=Math.sign(distance);
-    if(swipe.handled){
-      e.preventDefault();
-      if(ride?.span){
-        const going=Math.sign(ride.to-ride.from);
-        if(going*(distance-swipe.peak)>0)swipe.peak=distance;
-        if(going*(distance-swipe.peak)<-22){turn(ride.span,-going);swipe.peak=distance;}
-      }
-      return;
-    }
-    if(!swipe.path){
-      const {start,list,sideways}=swipe;
-      if(list && !sideways && (dir>0?list.scrollTop+list.clientHeight<list.scrollHeight-1:list.scrollTop>1)){
+      const {list,start}=swipe;
+      const sideways=Math.abs(dx)>Math.abs(dy),dir=Math.sign(dx);
+      if(list && !sideways && (dy>0?list.scrollTop+list.clientHeight<list.scrollHeight-1:list.scrollTop>1)){
         swipe=null;return;
       }
       // A horizontal gesture on a model still belongs to manual rotation.
       if(sideways && !inStory(start) && !inParticles(start,dir) && !inPan(start,dir) &&
          !(start>=at('open-ear')-.002 && start<at('fits'))){swipe=null;return;}
-      if(ride){
-        e.preventDefault();
-        if(Math.abs(distance)>=12){
-          swipe.peak=distance;
-          swipe.handled=stepInput(dir,Math.abs(distance)/height,false);
-        }
-        return;
-      }
-      const path=touchPath(start,dir);
-      if(!path)return;
-      e.preventDefault();
-      if(Math.abs(distance)<12)return;
-      if(path.span){
-        swipe.handled=true;
-        swipe.peak=distance;
-        turn(path.span,dir);
-        return;
-      }
-      swipe.path=path;
+      swipe.sideways=sideways;
+      swipe.unit=sideways?innerWidth:height;
+      if(ride){swipe.start=displayed;ride=null;}
     }
     e.preventDefault();
-    const path=swipe.path;
-    const speed=(distance-swipe.last)/Math.max(8,e.timeStamp-swipe.time);
-    swipe.speed=.45*swipe.speed+.55*speed;
+    const distance=(swipe.sideways?dx:dy)*1.5/swipe.unit;
+    const dt=Math.max(8,e.timeStamp-swipe.time);
+    const speed=(distance-swipe.last)*1000/dt;
+    // A turn or a pause discards momentum from the old direction.
+    const blend=dt>90 || speed*swipe.speed<=0 ? 1 : 1-Math.exp(-dt/42);
+    swipe.speed=mix(swipe.speed,speed,blend);
     swipe.last=distance;swipe.time=e.timeStamp;
-    if(reduced.matches)return;
-    // Follow the drag without crossing two chapters on a long fling.
-    const unit=swipe.sideways?innerWidth:height;
-    const gain=clamp((path.right-path.left)*.8,1,1.7);
-    scrollTo(0,clamp(swipe.start+distance*gain/unit,path.left,path.right)*height);
+    scrollTo(0,clamp(swipe.start+distance,0,length)*height);
     snap=true;schedule();
   },{passive:false});
   window.addEventListener('touchend',e=>{
     const drag=swipe;
     swipe=null;
-    if(!drag?.path || e.touches.length || navigating)return;
-    const {left,right,dir}=drag.path;
-    const v=e.timeStamp-drag.time<110?drag.speed*dir:0;
-    const advance=v>-.25 && (drag.last*dir>=32 || (drag.last*dir>=15 && v>.32));
-    const to=(advance?dir:-dir)>0?right:left;
+    if(drag?.sideways==null || e.touches.length || navigating || reduced.matches)return;
+    const freshness=1-between(e.timeStamp-drag.time,35,110);
+    const v=clamp(drag.speed*freshness,-7,7);
+    if(Math.abs(v)<.09)return;
     const from=scrollY/height;
-    const remaining=Math.abs(to-from);
-    if(remaining<.001)return;
-    const duration=clamp((390+remaining*370)/(1+.16*clamp(v,0,1.5)),210,1500);
-    glide(to,duration,false,from);
-    if(ride){
-      ride.coast=true;
-      // Preserve some release velocity, arriving with zero velocity.
-      const slope=clamp(v*duration/(remaining*height),.35,1.65);
-      ride.progress=t=>smooth(t)+slope*t*(1-t)*(1-t);
+    // Match the speed at lift-off and ease to zero. At an edge, shorten
+    // the braking time instead of crawling through the remaining pixels.
+    const ms=Math.min(1680,540+190*Math.abs(v));
+    const power=2.3;
+    let to=clamp(from+v*ms/(1000*power),0,length);
+    // Only settle a release inside a spoken exchange. A faster throw can
+    // cross several replies, or leave the dialogue altogether.
+    const line=storySpans.find(s=>to>s.left && to<s.right);
+    if(line){
+      if(from>=line.left && from<=line.right){
+        turn(line,Math.sign(v),from);
+        if(ride)ride.coast=true;
+        return;
+      }
+      to=to-line.left<line.right-to?line.left:line.right;
     }
+    if(Math.abs(to-from)*height<1)return;
+    glide(to,(to-from)*1000*power/v,false,from);
+    ride.coast=true;
+    ride.progress=t=>1-(1-t)**power;
   },{passive:true});
   window.addEventListener('touchcancel',()=>{swipe=null;},{passive:true});
   // A click is not a scroll cancellation. A scrollbar drag is detected in rideFrame.
@@ -1783,7 +1764,7 @@
   // after release, except when opening an explicit scan-frame link.
   window.addEventListener('scrollend',()=>{
     const y=scrollY/height,eps=1.5/height;
-    if(ride||intro||navigating||y<=dialogueStops[0]||y>=dialogueStops.at(-1))return;
+    if(swipe||ride||intro||navigating||y<=dialogueStops[0]||y>=dialogueStops.at(-1))return;
     if(dialogueStops.some(stop=>Math.abs(stop-y)<=eps))return;
     const mark=dialogueMark(location.hash.slice(1));
     if(mark && Math.abs(mark-y)<=eps)return;
@@ -1800,6 +1781,7 @@
     const progress=between(pos,step.start+oldHold,oldDock);
     if(!keepMotion)snap=true;
     size();
+    if(films[0]===gridFilm && !reduced.matches)fitGridFilm();
     if(oldDock!==at('dock')){
       if(pos>=oldDock)pos+=at('dock')-oldDock;
       else if(progress>0)pos=step.start+step.hold+progress*step.travel;
