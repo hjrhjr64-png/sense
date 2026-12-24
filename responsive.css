@@ -67,7 +67,7 @@
 
   .stage .portrait-copy > :first-child { font-size:var(--mono) !important; line-height:1.36 !important; }
   .stage [style*="Geist"] { font-size:var(--mono) !important; line-height:1.36 !important; }
-  .stage :is([data-poster],.dock-details,.photo-details,.projection,.kit-details,.faq-list,.form-content,.portrait-copy,[data-layer="655:13108"]),#faq a,#footer a,#footer [data-name$="· ссылки"] { scale:none; }
+  .stage :is([data-poster],.dock-details,.photo-details,.projection,.kit-details,.faq-list,.form-content,.portrait-copy,[data-layer="655:13108"]),#faq a { scale:none; }
   .stage :is(.hardware-tip,[data-name="SENSE / Site header"] > .copy,[data-layer="634:13058"]) { display:none !important; }
   .stage :is(#fits,#demo,#voice-button,#spring-clip,#usb-c,.inspect-clip) { touch-action:pan-y pinch-zoom; }
   [data-name="SENSE / Site header"] { top:var(--menu) !important; height:52px !important; z-index:12; }
@@ -303,7 +303,7 @@
   #faq > [role=heading] { top:9.08% !important; left:var(--g) !important; width:auto !important; font-size:var(--title) !important; letter-spacing:-.04em !important; }
   #faq > [role=heading] p { line-height:1.04 !important; }
   #faq > [data-layer="791:28484"] { top:90.23% !important; left:var(--g) !important; font-size:var(--option) !important; line-height:1.18 !important; width:auto !important; }
-  #faq [data-name="Contact us"],#footer [href="#hero"] { scale:none; }
+  #faq [data-name="Contact us"] { scale:none; }
   #faq > a { top:89.06% !important; left:auto !important; right:var(--g); width:calc(174 * var(--u)) !important; height:max(44px,54 * var(--u)) !important; }
   #faq .faq-list { inset:24.9% var(--g) 12.5%; display:flex; flex-direction:column; gap:calc(11 * var(--u)); overflow:auto; pointer-events:auto; scrollbar-width:thin; }
   #faq .faq-row {
@@ -343,18 +343,6 @@
   .confirmation h2 { font-size:var(--title); margin:7vh 0 3vh; }
   .confirmation h2 + p { font-size:var(--body); }
   #demo .confirmation button { margin-top:7vh; padding:1em 2em; }
-  #footer { --col:calc((100% - 2*var(--g) - 24px)/2); --linkY:min(64%,calc(89.35% - 235px)); }
-  #footer .wordmark { left:var(--g) !important; top:4.59% !important; transform:none !important; width:min(52vw,401px) !important; }
-  #footer [data-name="Линия регистра"],#footer [data-name$="· ссылки"] { left:var(--x,var(--g)) !important; width:var(--col) !important; }
-  #footer :is([data-layer="835:31681"],[data-layer="835:31682"]) { --x:calc(var(--g) + var(--col) + 24px); }
-  #footer [data-name="Линия регистра"] { top:calc(var(--linkY) - 2.93%) !important; height:1px !important; }
-  #footer [data-name$="· ссылки"] { top:var(--linkY) !important; gap:calc(20 * var(--u)) !important; overflow:visible !important; }
-  #footer [data-name$="· ссылки"] > * { width:100% !important; }
-  #footer [data-name$="· ссылки"] :is(button,a) { font:500 var(--option)/1.31 Inter,sans-serif !important; letter-spacing:-.01em !important; white-space:nowrap; }
-  #footer [data-layer="835:31692"] { top:89.35% !important; width:calc(100% - 2*var(--g)) !important; }
-  #footer [data-layer="835:31693"] { top:93.26% !important; left:var(--g) !important; width:auto !important; }
-  #footer [href="#hero"] { right:var(--g) !important; top:calc(93.26% - 13px); height:44px !important; width:43% !important; }
-  #footer [href="#hero"] p { left:0 !important; top:13px !important; transform:none !important; width:100% !important; }
 }
 @media (max-aspect-ratio:28/25) and (max-width:599px) {
   #faq { --n:calc(13 * var(--u)); --q:calc(42 * var(--u)); --turn:calc(66 * var(--u)); }
@@ -375,14 +363,6 @@
   #demo #email-note { top:57.95%; }
   #demo [type=submit] { top:77.435%; width:100% !important; height:max(44px,54 * var(--u)) !important; }
   #demo .confirmation button { width:100%; }
-  #footer { --col:calc((100% - 2*var(--g) - 18px)/2); --linkY:min(63%,calc(90.28% - 190px)); }
-  #footer .wordmark { top:3.55% !important; }
-  #footer :is([data-layer="835:31681"],[data-layer="835:31682"]) { --x:calc(var(--g) + var(--col) + 18px); }
-  #footer [data-name$="· ссылки"] { gap:calc(17 * var(--u)) !important; }
-  #footer [data-name$="· ссылки"] :is(button,a) { line-height:1.38 !important; }
-  #footer [data-layer="835:31692"] { top:90.28% !important; }
-  #footer [data-layer="835:31693"] { top:93.84% !important; }
-  #footer [href="#hero"] { top:calc(93.84% - 13px); }
 }
 
 @media (max-aspect-ratio:28/25) and (max-width:599px) {
@@ -477,7 +457,7 @@
   .stage :is(.scene > .copy,.hardware-copy,.hardware-tip,
       [data-layer="756:8886"],[data-layer="775:2173"],[data-layer="769:1300"],[data-layer="769:1301"],
       [data-name^="Посадка /"] > p,#fits > div > p,.dock-progress p,#kits [data-select-kit] > p,
-      #faq > [role=heading],#faq > a,#footer [data-name$="· ссылки"],[data-layer="655:13108"]) {
+      #faq > [role=heading],#faq > a,[data-layer="655:13108"]) {
     scale:var(--unscale);
   }
   .stage :where(.scene > .copy,.hardware-copy,.hardware-tip,
@@ -560,13 +540,6 @@
   #faq [data-question] p { transform:none !important; }
   #faq [data-question] p:nth-child(n+2) { font-size:16px !important; line-height:1.25 !important; }
   #faq [role=region] { padding:0 35px 14px 43px; font-size:16px !important; line-height:1.22 !important; }
-  #footer [data-name$="· ссылки"] { top:min(55%,calc(90% - 134px / var(--stage-y))) !important; width:45vw !important; gap:9px !important; }
-  #footer [data-name$="· ссылки"] > * { width:100% !important; line-height:1.16 !important; }
-  #footer [data-name$="· ссылки"] :is(button,a) { font-size:var(--body) !important; }
-  #footer [data-name="Линия регистра"]:not([data-layer="835:31692"]) { top:min(50%,calc(90% - 146px / var(--stage-y))) !important; }
-  #footer [href="#hero"] { scale:var(--unscale); height:36px !important; bottom:26px !important; transform-origin:right bottom; }
-  #footer [href="#hero"] p { top:9px !important; }
-  #footer [data-layer="835:31693"] { top:auto !important; bottom:44px; transform-origin:left bottom; }
 }
 @media (width < 1200px) and (aspect-ratio > 28/25) and (max-height:510px) {
   #hero .hero-title { max-width:29vw; white-space:normal; text-wrap:balance; }
@@ -672,3 +645,127 @@
   #faq [data-question] .faq-sign { position:relative !important; inset:auto !important; height:1.15em !important; }
 }
 @media (prefers-reduced-motion:reduce) { #faq .faq-answer[inert] { transition-delay:0s; } }
+
+/* The sheet and scrim sit above the form and its separate 3D canvas. */
+.footer-shade {
+  position:absolute; inset:0; z-index:5; pointer-events:none; background:#000; opacity:0;
+}
+#footer {
+  top:50%; color:white;
+  background:linear-gradient(106.84deg,#d9190b 4.55%,#f1300e 31.82%,#f96515 67.27%,#fa9020 95.46%) bottom / 100% 200%;
+}
+.foot-grid {
+  --side:clamp(16px,2.71vw,80px);
+  --unit:clamp(12px,min(1vw,1.9dvh),20px);
+  --rule:1px solid #ffffff60; --gutter:2.08vw;
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-template-rows:1fr auto auto;
+  align-items:start; column-gap:var(--gutter); width:100%; height:100%;
+  padding:3.6dvh var(--side) max(env(safe-area-inset-bottom),1.5dvh);
+  font:500 calc(var(--unit) * 1.25)/1.25 Inter,Arial,sans-serif; letter-spacing:-.02em;
+}
+@media (aspect-ratio > 28/25) {
+  /* Cancel the desktop stage's two-axis scale for text and hit areas. */
+  .foot-grid {
+    width:calc(1920px * var(--stage-x)); height:calc(540px * var(--stage-y));
+    scale:calc(1 / var(--stage-x)) calc(1 / var(--stage-y)); transform-origin:top left;
+  }
+}
+.foot-logo { grid-column:1/-1; display:block; width:min(19vw,39dvh); height:auto; }
+.foot-grid nav {
+  display:grid; justify-items:start; border-top:var(--rule);
+  padding:1.9dvh 0 2.8dvh;
+}
+.foot-grid nav:last-of-type { grid-column:3/-1; }
+.foot-grid p,.foot-base {
+  font:500 var(--unit)/1.3 "Geist Mono",ui-monospace,monospace; text-transform:uppercase; letter-spacing:0;
+}
+.foot-grid p { margin-bottom:.65dvh; }
+.foot-grid a { display:flex; align-items:center; min-height:clamp(24px,4dvh,58px); white-space:nowrap; }
+.foot-base {
+  grid-column:1/-1; display:flex; justify-content:space-between;
+  align-items:center; white-space:nowrap;
+  border-top:var(--rule); padding-top:1.15dvh;
+}
+.foot-base a { min-height:clamp(28px,5.25dvh,72px); }
+#footer a:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+@media (height < 600px) {
+  .foot-grid { padding-top:2.25dvh; padding-bottom:max(env(safe-area-inset-bottom),.75dvh); font-size:14px; }
+  .foot-logo { width:min(38vw,32dvh); }
+  .foot-grid nav { padding:1.5dvh 0; }
+  .foot-grid a { min-height:clamp(22px,5.4dvh,30px); }
+  .foot-base { padding-top:.5dvh; }
+}
+@media (height < 440px) {
+  .foot-grid { --unit:11px; padding-block:2dvh 0; font-size:13px; }
+  .foot-grid nav { padding:1.1dvh 0; }
+  .foot-grid p { margin:0; }
+  .foot-logo { width:27dvh; }
+  .foot-base a { min-height:7.5dvh; }
+}
+
+/* Same 1920 × 1080 landmarks as the full-height footer. Only the space
+   between the wordmark and the navigation has been removed. */
+@media (width >= 1200px) and (height >= 600px) and (aspect-ratio > 28/25) and ((pointer:fine) or (width > 1366px)) {
+  .foot-grid {
+    --k:min(var(--stage-x),var(--stage-y));
+    --unit:calc(16px * var(--k));
+    padding:0 calc(52px * var(--stage-x));
+    --gutter:calc(40px * var(--stage-x));
+    grid-template-rows:212fr 220fr 108fr;
+    font-size:calc(20px * var(--k)); letter-spacing:-.01em;
+  }
+  .foot-logo { width:calc(401px * var(--k)); margin-top:calc(40px * var(--stage-y)); }
+  .foot-grid nav {
+    border:0; position:relative; padding:calc(28px * var(--stage-y)) 0 0;
+    row-gap:calc(12px * var(--k));
+  }
+  .foot-grid nav::before,.foot-base::before {
+    content:""; position:absolute; inset:0 0 auto; height:1px;
+    background:white; opacity:.36; transform:scaleY(var(--stage-y)); transform-origin:top;
+  }
+  .foot-grid p { line-height:1.5; margin:0; }
+  .foot-grid nav a { min-height:0; line-height:1.4; }
+  .foot-base {
+    border:0; position:relative; align-self:stretch; padding:0; line-height:1.5;
+    white-space:pre;
+  }
+  .foot-base a { white-space:pre; }
+}
+
+/* Use the whole stage for compact layouts and landscape tablets. */
+@media (width < 1200px), (aspect-ratio <= 28/25), (pointer:coarse) and (width <= 1366px) {
+  #footer { top:0; background-size:100% 100%; }
+  .foot-grid {
+    --side:var(--g,4.68vw); --unit:clamp(12px,1.6vw,14px); --gutter:4vw;
+    height:100dvh; grid-template-rows:1.8fr 1fr auto;
+    padding:max(4dvh,env(safe-area-inset-top)) var(--side) max(2dvh,env(safe-area-inset-bottom));
+    font-size:clamp(15px,2.1vw,18px);
+  }
+  .foot-logo { width:min(44vw,36dvh); }
+  .foot-grid nav { padding:2dvh 0 3dvh; }
+  .foot-grid a { min-height:clamp(40px,4.7dvh,52px); }
+}
+
+/* On phones, Explore spans both columns above Support and Contacts. */
+@media (width < 600px), (height <= 480px) and (width <= 940px) {
+  .foot-grid {
+    --side:5vw; --unit:clamp(11px,3vw,12px);
+    grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:1.2fr 1fr .85fr auto;
+    font-size:clamp(14px,3.8vw,16px);
+  }
+  .foot-logo { width:min(56vw,30dvh); }
+  .foot-grid nav:first-of-type { grid-column:1/-1; }
+  .foot-grid nav:last-of-type { grid-column:2; }
+  .foot-grid nav { padding:2dvh 0 2.5dvh; }
+  .foot-grid nav a { min-height:min(5.5dvh,44px); }
+  .foot-base a { min-height:44px; }
+}
+@media (height <= 480px) and (width <= 940px) and (orientation:landscape) {
+  .foot-grid { --side:4vw; --unit:11px; font-size:clamp(14px,3.8dvh,16px); padding-block:4dvh max(1dvh,env(safe-area-inset-bottom)); }
+  .foot-logo { width:45dvh; }
+  .foot-grid nav { padding:1.8dvh 0; }
+  .foot-grid nav:first-of-type { grid-template-columns:repeat(3,1fr); column-gap:3vw; }
+  .foot-grid p { grid-column:1/-1; margin:0; }
+  .foot-grid nav a { min-height:10dvh; }
+  .foot-base a { min-height:10dvh; }
+}

@@ -33,11 +33,11 @@
     ['entrance',.06,.68], ['dialogue-1',.055,.16], ['dialogue-2',.34,.16],
     ['dialogue-4',.09,.12], ['dialogue-5',.41,.15], ['dialogue-8',.035,.79],
     ['sound-map',.10,1.98], ['spatial-audio',.47,.74], ['voice-control',.47,.74],
-    ['bone-conduction',.47,.74], ['open-ear',.055,1.10], ['fits',1.48,1.24],
+    ['bone-conduction',.47,.74], ['open-ear',.055,.86], ['fits',.30,.96],
     // Spend a short stretch of scroll at each finished pose. Keep the
     // distance between landmarks unchanged, with no automatic advance.
     ['dock',.12,1.155], ['alignment',.12,.785], ['charging',.12,1.02],
-    ['kits',.50,.82], ['faq',.72,1.55], ['demo',.65,.96], ['footer',0,0]
+    ['kits',.50,.82], ['faq',.72,1.55], ['demo',.45,.56], ['footer',0,0]
   ];
   let length = 0;
   const steps = cues.map(([id, hold, travel]) => {
@@ -907,8 +907,15 @@
     if(t<1)breakFrame(t);
     scanDoor(ctx,t);
   }
+  const footerShade=stage.querySelector('.footer-shade');
   function transition(a,b,t){
     const p=smooth(t);
+    if(b.id==='footer'){
+      const lift=reduced.matches?Number(t>=.5):p;
+      paint(b,'translate','0 '+(100*(1-lift))+'%');
+      paint(footerShade,'opacity',.48*lift);
+      return;
+    }
     if(reduced.matches){
       if(a.id==='fits' && t>=.5)paint(a,'opacity',0);
       paint(b,'opacity',t>=.5?1:0);return;
@@ -1097,10 +1104,6 @@
       return;
     }
     if(b.id==='faq'){translate(b,0,1080*(1-p));paint(b,'z-index',6);return;}
-    if(b.id==='footer'){
-      paint(b,'z-index',6);
-      translate(b,0,1080*(1-p));return;
-    }
   }
   const rotationLabels={
     fits:['752:7676','752:7699'],
@@ -1144,7 +1147,7 @@
       turnTime=0;
     }
     const assembling=a.id==='charging'&&t<.87;
-    const rotating=scene&&!assembling&&a.id!=='faq'&&studio.has('rear');
+    const rotating=scene&&!assembling&&a.id!=='faq'&&!(a.id==='demo'&&t>=1)&&studio.has('rear');
     if(rotating&&lastTurn!==null)turnTime+=Math.max(0,stamp-lastTurn);
     lastTurn=rotating?stamp:null;
     // Integrate a short ease-in, then keep a constant speed through every wrap.
@@ -1526,7 +1529,8 @@
     window.SenseNavigation.present(headerHidden,target*height<=1 && displayed<.12);
     // Some engines round a scroll destination down to the next CSS pixel.
     const position=length-displayed<1.1/height?length:displayed;
-    const i=steps.findIndex((s,k)=>k===steps.length-1 || position<steps[k+1].start-.00001);
+    // The last scroll stop is the fully raised sheet over the still-mounted demo.
+    const i=steps.findIndex((s,k)=>k===steps.length-2 || position<steps[k+1].start-.00001);
     const a=steps[i], b=steps[i+1];
     const t=b?between(position,a.start+a.hold,a.start+a.hold+a.travel):0;
     if(lastTurn!==null && position===previousPosition && !focusTarget && !reduced.matches &&
@@ -1559,7 +1563,7 @@
     show(a.node,1,same||active===a);prepareCopy(a.node);reveal(a.node,true);
     if(a.id==='main-button')a.node.querySelector('.front-backup').hidden=true;
     if(b && t>0 && !same){
-      show(b.node,2,active===b);prepareCopy(b.node);
+      show(b.node,b.id==='footer'?6:2,active===b);prepareCopy(b.node);
       const gate=coveringDock?1:(entrances[b.id]??1);
       // In the spectrum wipes the outgoing lens panel covers the new one
       // at the gate. Finish winding the new copy back before that hand-off.
@@ -1582,7 +1586,7 @@
     inspectClip.hidden=!(a.id==='hero' && t===0 && hasExterior());
     if(reduced.matches){
       if(active.id in rotationLabels)rotation(active.node,0);
-      shots.paint(active.id,null,0);
+      shots.paint(active.id==='footer'?'demo':active.id,null,0);
     }else updateModels(a,b,t);
     previousPosition=position;
     stage.dataset.segment=a.id;stage.dataset.progress=t.toFixed(4);

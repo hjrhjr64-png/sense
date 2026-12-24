@@ -109,6 +109,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 /* 1134:5586 — pose 249 is shared by the signal and the resting hero. */
 #preloader { background:#000; }
 #preloader .copy-mask, #hero .copy-mask, [data-name="Navigation"] .copy-mask { clip-path:inset(0 -.15em); }
+#hero .hero-title .copy-mask { clip-path:inset(0 -.15em -.12em); }
 #preloader [data-layer="655:13108"] { overflow:clip; }
 /* Retire the poster on presentation of the first frame, independent of scroll. */
 .has-shell .hero-cover, .has-clip .hero-cover, .hero-front { opacity:0; }
@@ -357,7 +358,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
    masks and gaps, uses one uniform unit inside that plane. */
 .projection,.faq-list,.form-content,.kit-details { position:absolute; inset:0; }
 [data-layer="655:13108"],.projection,.faq-list,.form-content,.kit-details,
-#faq [data-name="Contact us"],#footer [data-name$="· ссылки"],#footer [href="#hero"],
+#faq [data-name="Contact us"],
 [data-layer="756:8886"],[data-layer="775:2173"],
 [data-layer="769:1301"],[data-layer="769:1300"] {
   scale:var(--ink-x) var(--ink-y); --text-x:1; --text-y:1;
@@ -370,11 +371,9 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
   position:static !important; transform:none !important; width:auto !important;
 }
 #faq [data-name="Contact us"] .copy-line,#demo button .copy-line { top:.025em; }
-[data-layer="655:13108"],#footer [data-name$="· ссылки"],[data-layer="756:8886"] { transform-origin:left top; }
-#footer [href="#hero"] { transform-origin:right center; }
+[data-layer="655:13108"],[data-layer="756:8886"] { transform-origin:left top; }
 .kit-details { transform-origin:32px 748px; }
 #kits [data-select-kit] { background:#f2efe7; overflow:clip; }
-#footer :focus-visible { outline:2px solid white; }
 [data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"] { transform-origin:left center; }
 /* 05 / Inverse stage scaling keeps the pixels of the card and the 3D camera aligned. */
 .optics { background:var(--ink); }
@@ -427,7 +426,9 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
   content:""; display:inline-block; width:.5em; height:.5em; border-radius:50%;
   margin:0 .87em .08em 0; background:var(--accent);
 }
-.optics .copy-mask, [data-name^="Посадка /"] .copy-mask { clip-path:inset(0 -.1em); }
+/* Allow descenders below the tight line box without moving the next line.
+   The 130% reveal still starts outside the mask. */
+.optics .copy-mask, .portrait-copy .copy-mask { clip-path:inset(-.12em -.1em -.18em); }
 @media (max-height:850px) and (aspect-ratio > 28/25) {
   .lens-card { grid-template-rows:9% minmax(0,1fr) auto 9%; }
   .lens-info { padding-top:2.5dvh; min-height:min(27dvh,230px); }
