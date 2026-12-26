@@ -30,12 +30,24 @@ window.SenseSignal = async function (canvas) {
     const source=letters[Math.floor(rand()*letters.length)];
     return {tx,ty,d,alpha,source};
   });
+  // Give each letter sample a fixed origin in the incoming wave. Resolve it
+  // onto the type grid before the same samples travel on to the camera.
+  const assembled=2820;
+  for(const p of letters){
+    const u=p.x/1920, spread=rand()+rand()-1;
+    p.fromX=p.x-960+spread*325;
+    const wave=p.fromX/181;
+    p.fromY=.32*Math.sin(wave)+(.70+.24*Math.cos(wave*2))*(rand()+rand()-1);
+    p.bend=76*Math.sin(wave*1.6)+spread*56;
+    p.appear=350*rand()+180*u;
+    p.land=assembled-730*(1-u)-520*rand();
+  }
   const ctx=canvas.getContext('2d');
   // Cache a completed hold. A resize always redraws the same moment.
   let previous=-1, width=0, height=0;
   return (ms,layout,pose) => {
     const {w,h,sx,sy,scale}=layout;
-    const time=ms<4800?Math.min(ms,1800):Math.min(ms,9960);
+    const time=ms<4800?Math.min(ms,assembled):Math.min(ms,9960);
     if (time===previous && w===width && h===height) return;
     previous=time;width=w;height=h;
     const ratio=Math.min(2,1920/w,1440/h);
@@ -54,7 +66,21 @@ window.SenseSignal = async function (canvas) {
       ctx.globalAlpha=a;
       ctx.fillRect(x-d*.5,y-d*.5,d,d);
     };
-    // Resolve the phrase left to right, then follow the original path to the clip.
+    if(time<assembled){
+      const amplitude=Math.min(h*.37,w*.5);
+      for(const p of letters){
+        if(time<=p.appear)continue;
+        const age=time-p.appear;
+        const q=ease(age/(p.land-p.appear));
+        const x=mix(p.fromX,p.x-960,q)+p.bend*4*q*(1-q);
+        const y=mix(p.fromY*amplitude,(p.y-540)*type,q);
+        const size=mix(Math.max(1.25,2.4*type),2.96*type,q);
+        dot(x*type,y,size,p.alpha*ease(age/380)*(.62+.38*q),p.orange);
+      }
+      ctx.globalAlpha=1;
+      return;
+    }
+    // Hold the assembled phrase, then follow the original path to the clip.
     const keys=[0,240,720,1200,1800,2280,2760];
     const values=[0,.26,.41,.55,.69,.84,1];
     const phase=Math.max(0,time-4800)*2760/5160;
@@ -64,8 +90,7 @@ window.SenseSignal = async function (canvas) {
       const q=ease((t-p.start)/(p.end-p.start)), f=Math.sin(q*Math.PI);
       const x=mix((p.x-960)*type,centerX+(p.tx-960.5)*k,q)+f*p.dx*type;
       const y=mix((p.y-540)*type,centerY+(p.ty-917.5)*k,q)+f*p.dy*type;
-      const reveal=time>=1800?1:ease((time-700*p.x/1920)/1100);
-      dot(x,y+(1-reveal)*16*type,mix(2.96*type,p.d*k,q),mix(p.alpha,p.endAlpha,q)*(1-.24*f)*reveal,p.orange);
+      dot(x,y,mix(2.96*type,p.d*k,q),mix(p.alpha,p.endAlpha,q)*(1-.24*f),p.orange);
     }
     if (t>0 && centerY+162.5*k<h/2-1) {
       for (const p of lower) {

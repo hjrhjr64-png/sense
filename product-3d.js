@@ -73,7 +73,7 @@
     if(location.protocol==='file:' || !window.Worker || !window.OffscreenCanvas || !window.ImageBitmapRenderingContext){
       launch(canvas);return;
     }
-    let worker,output,groups=[],busy=false,pending,drawingBands,first=true,settle;
+    let worker,output,groups=[],busy=false,pending,drawingBands,first=true,settle,discard=false;
     const has=name=>groups.includes(name);
     function fallback(){
       if(worker){
@@ -90,6 +90,7 @@
       }
       studio.begin=studio.has=()=>false;
       studio.presented=null;
+      studio.cancelFrame=null;
       studio.prepare=group=>wanted.add(group);
       posters(studio.has);
       launch(canvas);
@@ -107,6 +108,12 @@
       drawingBands=frame.bands;
       worker.postMessage(frame);
     }
+    // A hidden shot can still have one request in flight and one queued.
+    // Neither may reopen the layer over a photograph.
+    function cancelFrame(){
+      pending=null;
+      discard=busy;
+    }
     worker.onmessage=({data})=>{
       if(data.fallback){fallback();return;}
       if(data.groups){
@@ -118,29 +125,34 @@
         else posters(has);
         return;
       }
-      if(data.image){
+      if(discard){
+        data.image?.close();
+        discard=false;
+      }else if(data.image){
         canvas.classList.toggle('has-bands',drawingBands);
         output.transferFromImageBitmap(data.image);
-      }
-      busy=false;
-      if(canvas.style.visibility==='visible'){
+        canvas.style.visibility=data.calls?'visible':'hidden';
         canvas.dataset.drawCalls=data.calls;
         canvas.dataset.triangles=data.triangles;
+        if(first&&data.calls){first=false;posters(has,false);}
       }
-      if(first&&data.calls){first=false;posters(has,false);}
+      busy=false;
       if(pending){const frame=pending;pending=null;send(frame);}
       else {settle?.();settle=null;}
     };
     Object.assign(studio,collect(frame=>{
-      canvas.style.visibility=frame.shots.length?'visible':'hidden';
-      send(frame);
-    }),{has,
+      if(frame.shots.length)send(frame);
+      else {
+        canvas.style.visibility='hidden';
+        cancelFrame();
+      }
+    }),{has,cancelFrame,
       prepare(group){
         if(wanted.has(group))return;
         wanted.add(group);worker.postMessage({group});
       },
       presented(){
-        if(busy&&canvas.style.visibility==='visible')return new Promise(resolve=>{
+        if(busy&&(!discard||pending))return new Promise(resolve=>{
           settle=resolve;
           setTimeout(resolve,200);
         });

@@ -170,13 +170,13 @@
     studio.draw({parts,cx,cy:y,unit:unit*k,az:a,el,focus,scissor});
   }
   function bandYaw(time){return time+(dragScene==='fits'?dragAngle:0);}
-  function bands(time,spread=0,x=0){
+  function bands(time,spread=0){
     const angle=bandYaw(time);
     for(const [i,name] of ['fore','rear'].entries()){
       const fore=!i;
       const [center,cy,k]=L.band;
       const cx=L.mobile?center:480+960*i;
-      studio.draw({parts:[[name]],cx:cx+x+(fore?-spread:spread),
+      studio.draw({parts:[[name]],cx:cx+(fore?-spread:spread),
         cy:cy+(L.mobile?540*i:0),unit:790*k/(fore?201:208),
         az:angle,el:20+(dragScene==='fits'?dragPitch:0),focus:fore?[0,-37,11]:[0,33,0]});
     }
@@ -326,14 +326,17 @@
     const dragTarget=a==='open-ear'&&t?'fits':a;
     if(dragScene!==dragTarget){dragScene=dragTarget;dragAngle=dragPitch=0;}
     const sc=studio.canvas.style;
-    const movingBands=L.scrollFits && (a==='fits' || (a==='open-ear' && t>0));
+    const enteringBands=a==='open-ear' && t>0;
+    const movingBands=L.scrollFits && (a==='fits' || enteringBands);
     stage.classList.toggle('is-bands',movingBands);
-    sc.translate=movingBands?fits.style.translate:'';
+    // Keep the 3D pair on the incoming cards even if the worker is a frame behind.
+    sc.translate=movingBands||enteringBands?fits.style.translate:'';
     // The mask passes between photographs only. Do not clear a full
     // WebGL framebuffer every frame while the studio is off screen.
     if(a==='spatial-audio'||a==='voice-control'||a==='bone-conduction'||
        a==='entrance'||(a==='infrared'&&t>=.58)||(a.startsWith('dialogue-')&&!(a==='dialogue-8'&&t))||
        (a==='hero'&&t>=.635)||(!t&&(a==='city'||a==='open-ear'||a==='faq'))||a==='footer'){
+      studio.cancelFrame?.();
       if(sc.visibility!=='hidden'){
         sc.visibility='hidden';
         studio.canvas.dataset.drawCalls=studio.canvas.dataset.triangles='0';
@@ -414,10 +417,9 @@
       studio.draw({parts:[['fore']],cx:mix(cx,x,turn),cy:mix(cy,y,ease(progress(t,0,.39))),unit:mix(size,pad?pad.width/20.89/L.scale:3.8,align),
         az:180+90*turn,el:39.5*(1-turn),focus:[0,mix(-37,2,turn),mix(11,3.5,turn)]});
       sc.zIndex='2';sc.opacity=String(sample(progress(t,.62,.955),[1,1,.72,.23,0,0,0]));
-    }else if(movingBands){
+    }else if(movingBands||enteringBands){
       bands(angle);
-    }else if(a==='open-ear'&&t){bands(angle,0,1920*(1-ease(t)));}
-    else if(a==='fits'){
+    }else if(a==='fits'){
       const width=1920*ease(progress(t,0,.80));
       if(t)dock(0,'top',[960-width/2,0,width,1080]);
       bands(angle,width/2);
