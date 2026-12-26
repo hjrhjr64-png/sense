@@ -7,6 +7,13 @@
   toggle.type='button';toggle.className='nav-toggle';
   toggle.setAttribute('aria-label','Open navigation');toggle.setAttribute('aria-expanded','false');
   const brand=nav.querySelector('[data-name="Brand / SENSE"]');
+  // Two rounded edges move on the same transform clock as the wordmark.
+  const backdrop=document.createElement('span');
+  backdrop.className='nav-backdrop';
+  backdrop.setAttribute('aria-hidden','true');
+  const fill=document.createElement('span');
+  backdrop.append(fill);
+  nav.append(backdrop);
   toggle.innerHTML='<span aria-hidden="true"></span>';
   nav.append(toggle);toggle.hidden=true;
   const panel=document.createElement('div');
@@ -32,10 +39,11 @@
     const move={duration:720,easing:'cubic-bezier(.32,0,.2,1)'};
     const fade={duration:280,delay:345,fill:'backwards'};
     opening=[
-      nav.animate([{clipPath:'inset(4px '+dx+'px round 28px)'},{clipPath:'inset(0px 0px round 30px)'}],move),
-      nav.animate([{backgroundColor:'#101110'},{backgroundColor:'transparent'}],310),
+      backdrop.animate([{transform:'translateX('+dx+'px)'},{transform:'translateX(0)'}],move),
+      fill.animate([{transform:'translateX('+(-2*dx)+'px)'},{transform:'translateX(0)'}],move),
+      backdrop.animate([{opacity:1},{opacity:0}],310),
       brand.animate([{transform:'translateX('+(dx+13)+'px)'},{transform:'translateX(0)'}],move),
-      brand.animate([{color:'#fff'},{color:'#101010'}],285),
+      brand.animate([{color:'#fff'},{color:'#101010'}],{duration:135,easing:'steps(1,end)'}),
       demo.animate([{transform:'translateX('+(-dx)+'px)',clipPath:'inset(2px 4px 2px 127px round 24px)'},
         {transform:'translateX(0)',clipPath:'inset(0px 0px 0px 0px round 24px)'}],move),
       demo.firstElementChild.animate([{opacity:0},{opacity:1}],fade),
@@ -72,6 +80,9 @@
   }
   function exited(event){
     if(event.target!==header || event.propertyName!=='translate' || !header.inert)return;
+    // A quick change of direction cancels the return while the bar is still
+    // on screen. Only change its width once the whole header has cleared it.
+    if(!reduced.matches && header.getBoundingClientRect().bottom>0)return;
     shape(true);
     if(waiting){waiting=false;header.inert=false;}
   }

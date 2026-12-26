@@ -1533,10 +1533,10 @@
       headerOrigin=0;
     }else if(headerHidden){
       headerOrigin=Math.max(headerOrigin,target);
-      if((headerOrigin-target)*height>=22){headerHidden=false;headerOrigin=target;}
+      if((headerOrigin-target)*height>=22-.001){headerHidden=false;headerOrigin=target;}
     }else{
       headerOrigin=Math.min(headerOrigin,target);
-      if((target-headerOrigin)*height>=40){headerHidden=true;headerOrigin=target;}
+      if((target-headerOrigin)*height>=40-.001){headerHidden=true;headerOrigin=target;}
     }
   }
   const inspectClip=document.querySelector('.inspect-clip');
@@ -1651,8 +1651,9 @@
   const introCounter=layer(loader,'634:12835'), metal=loader.querySelector('.signal-product');
   const captions=[layer(loader,'655:13108'),...loader.querySelectorAll(':scope > .copy, .loading-progress > .copy')];
   let heroDirty=true,heroPose,drawSignal,labels;
-  // The counter and title share a clock. Keep the hero on its own beat.
-  const loaderEnd=12000, loaderMs=3650, heroMs=1950, labelEntrance=120;
+  // Give the full-screen scatter its own time before the phrase. Keep the
+  // original 2190 ms for the camera and the same hero entrance.
+  const phraseMs=2260, loaderEnd=12000, loaderMs=phraseMs+2190, heroMs=1950, labelEntrance=120;
   let signalTimeout;
   function playIntro(now){
     if(!introStart)introStart=now;
@@ -1660,7 +1661,8 @@
     const waiting=!drawSignal;
     const elapsed=Math.min(Math.max(0,now-introStart),waiting ? labelEntrance : Infinity);
     const afterLoad=elapsed-loaderMs;
-    const ms=afterLoad<0 ? elapsed*loaderEnd/loaderMs : loaderEnd+afterLoad*3000/heroMs;
+    const ms=elapsed<phraseMs ? elapsed*4800/phraseMs :
+      afterLoad<0 ? 4800+(elapsed-phraseMs)*7200/(loaderMs-phraseMs) : loaderEnd+afterLoad*3000/heroMs;
     const q=(start,end)=>smooth(between(ms,start,end));
     if(heroDirty || ms>=loaderEnd){
       resetVisible();show(hero,1,false);show(loader,5,false);prepareCopy(hero);prepareCopy(loader);
@@ -1670,7 +1672,7 @@
       }
     }
     const ink=introCounter.querySelector('.copy-line');
-    const value=String(Math.min(100,Math.floor(ms/120))).padStart(3,'0');
+    const value=String(Math.min(100,Math.floor(100*elapsed/loaderMs))).padStart(3,'0');
     if(ink.textContent!==value)ink.textContent=value;
     // Let the exterior start first. Use the rest of the intro to buffer both films.
     if(drawSignal && elapsed>950 && (hasExterior() || elapsed>2650))warmCity();

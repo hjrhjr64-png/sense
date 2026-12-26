@@ -30,24 +30,27 @@ window.SenseSignal = async function (canvas) {
     const source=letters[Math.floor(rand()*letters.length)];
     return {tx,ty,d,alpha,source};
   });
-  // Give each letter sample a fixed origin in the incoming wave. Resolve it
-  // onto the type grid before the same samples travel on to the camera.
-  const assembled=2820;
-  for(const p of letters){
-    const u=p.x/1920, spread=rand()+rand()-1;
-    p.fromX=p.x-960+spread*325;
-    const wave=p.fromX/181;
-    p.fromY=.32*Math.sin(wave)+(.70+.24*Math.cos(wave*2))*(rand()+rand()-1);
-    p.bend=76*Math.sin(wave*1.6)+spread*56;
-    p.appear=350*rand()+180*u;
-    p.land=assembled-730*(1-u)-520*rand();
-  }
+  // Spread across the entire viewport before any point heads for a letter.
+  // Match nearby columns to limit crossing paths, without imprinting the type
+  // on the field. Keep the original sample order for the camera transition.
+  const spreadEnd=1280, gatherStart=1640, assembled=3310;
+  const field=letters.map(p=>({p,order:p.x+350*(rand()-.5)})).sort((a,b)=>a.order-b.order);
+  field.forEach(({p},i)=>{
+    p.fieldX=(i+.5)/glyphs-.5;
+    p.fieldY=rand()-.5;
+    p.bend=rand()-.5;
+    p.radius=.08+.27*rand();
+    p.appear=340*rand();
+    p.brightness=.32+.63*rand();
+    p.depart=gatherStart+230*rand();
+    p.land=assembled-305*(.5-p.fieldX)-150*rand();
+  });
   const ctx=canvas.getContext('2d');
   // Cache a completed hold. A resize always redraws the same moment.
   let previous=-1, width=0, height=0;
   return (ms,layout,pose) => {
     const {w,h,sx,sy,scale}=layout;
-    const time=ms<4800?Math.min(ms,assembled):Math.min(ms,9960);
+    const time=ms<gatherStart?Math.min(ms,spreadEnd):ms<4800?Math.min(ms,assembled):Math.min(ms,9960);
     if (time===previous && w===width && h===height) return;
     previous=time;width=w;height=h;
     const ratio=Math.min(2,1920/w,1440/h);
@@ -67,15 +70,23 @@ window.SenseSignal = async function (canvas) {
       ctx.fillRect(x-d*.5,y-d*.5,d,d);
     };
     if(time<assembled){
-      const amplitude=Math.min(h*.37,w*.5);
+      const diameter=Math.max(1.05,2.6*type);
+      const drift=Math.min(w,h)*.15;
       for(const p of letters){
         if(time<=p.appear)continue;
         const age=time-p.appear;
-        const q=ease(age/(p.land-p.appear));
-        const x=mix(p.fromX,p.x-960,q)+p.bend*4*q*(1-q);
-        const y=mix(p.fromY*amplitude,(p.y-540)*type,q);
-        const size=mix(Math.max(1.25,2.4*type),2.96*type,q);
-        dot(x*type,y,size,p.alpha*ease(age/380)*(.62+.38*q),p.orange);
+        const out=ease(age/(spreadEnd-p.appear));
+        const q=ease((time-p.depart)/(p.land-p.depart));
+        const radius=mix(p.radius,1,out);
+        const arc=4*drift*p.bend*(out*(1-out)+q*(1-q));
+        const x=mix(p.fieldX*w*radius,(p.x-960)*type,q)+arc;
+        const y=mix(p.fieldY*h*radius,(p.y-540)*type,q);
+        const size=mix(diameter*(.65+.55*p.brightness),2.96*type,q);
+        const alpha=mix(p.brightness*ease(age/490),p.alpha,q);
+        // Keep the edge-to-edge field quieter behind the four corner labels.
+        const corner=ease((Math.abs(x)/w-(layout.mobile?.02:.28))/.13);
+        const edge=ease((Math.abs(y)/h-(y<0?.39:.30))/.09);
+        dot(x,y,size,alpha*(1-.82*corner*edge),p.orange);
       }
       ctx.globalAlpha=1;
       return;

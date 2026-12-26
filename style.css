@@ -92,7 +92,16 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
   transition:translate .56s cubic-bezier(.32,0,.22,1);
 }
 .floating-header[inert] { translate:0 var(--hide-y,-105%); }
+.floating-header[inert]:has(.nav-toggle[hidden]) {
+  transition-duration:.62s;
+  transition-timing-function:cubic-bezier(.42,0,.54,1);
+}
 .floating-header nav { pointer-events:auto; }
+.nav-backdrop {
+  position:absolute; inset:4px 0; z-index:-1; pointer-events:none;
+  border-radius:26px; overflow:hidden; opacity:0;
+}
+.nav-backdrop > span { position:absolute; inset:0; background:#101110; border-radius:inherit; }
 [data-name="Navigation"] { overflow:hidden; }
 .nav-toggle { position:absolute; width:44px; height:44px; right:4px; top:50%; translate:0 -50%; border-radius:50%; display:grid; place-content:center; background:#ff5a16; }
 .nav-toggle span,.nav-toggle::before,.nav-toggle::after {
