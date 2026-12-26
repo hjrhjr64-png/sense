@@ -1651,9 +1651,9 @@
   const introCounter=layer(loader,'634:12835'), metal=loader.querySelector('.signal-product');
   const captions=[layer(loader,'655:13108'),...loader.querySelectorAll(':scope > .copy, .loading-progress > .copy')];
   let heroDirty=true,heroPose,drawSignal,labels;
-  // Give the full-screen scatter its own time before the phrase. Keep the
-  // original 2190 ms for the camera and the same hero entrance.
-  const phraseMs=2260, loaderEnd=12000, loaderMs=phraseMs+2190, heroMs=1950, labelEntrance=120;
+  // Allow the scan to settle before the points gather. Camera and hero
+  // timings are independent of this opening beat.
+  const phraseMs=3320, loaderEnd=12000, loaderMs=phraseMs+2190, heroMs=1950, labelEntrance=120;
   let signalTimeout;
   function playIntro(now){
     if(!introStart)introStart=now;
