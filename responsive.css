@@ -147,6 +147,8 @@
   .pose-poster { left:0 !important; top:0 !important; width:100%; height:74%; overflow:hidden; mask-image:linear-gradient(black 80%,transparent); }
   .pose-poster img { left:0 !important; top:0 !important; width:100% !important; height:100% !important; object-fit:cover !important; }
   #spring-clip .pose-poster img { object-fit:contain !important; }
+  #usb-c .pose-poster { height:66%; mask-image:none; }
+  #usb-c .pose-poster img { object-position:center bottom; }
   #entrance .door-key,#entrance > [data-name],#dialogue-1 [data-layer="712:591"],#dialogue-1 .photo-details {
     display:block !important; position:absolute; inset:auto; top:var(--doorY) !important; left:var(--doorX) !important;
     width:1920px !important; height:1080px !important; transform-origin:0 0; scale:var(--door-s);
@@ -189,6 +191,11 @@
   .messages > div:nth-child(2) { width:min(100%,max(242px,242 * var(--u))); }
   .messages > div:nth-child(3) { width:min(100%,max(266px,276 * var(--u))); }
   .messages > div:nth-child(4) { width:min(100%,147 * var(--u)); }
+  #dialogue-1 .voice-status { transition:translate .56s cubic-bezier(.32,0,.22,1); }
+  /* Clear the returning navigation without shifting the photograph or beam. */
+  .stage:has(> .floating-header:not([inert])) #dialogue-1 .voice-status {
+    translate:0 max(0px,calc(var(--menu) + 60px - (var(--doorTop) - 36px)/2));
+  }
 }
 @media (max-aspect-ratio:28/25) and (max-width:359px) {
   #dialogue-1 .voice-status { font-size:14px; padding-inline:8px; gap:6px; }
@@ -282,7 +289,12 @@
 @media (max-aspect-ratio:28/25) and (max-width:599px) {
   .stage :is([data-layer="756:8886"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) { top:8.06% !important; gap:calc(12 * var(--u)) !important; }
   :is([data-layer="780:26024"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) > p:last-child { font-size:var(--body) !important; }
-  .photo-inset { display:none; }
+  /* Keep the detail below the jaw and above the caption on a narrow portrait. */
+  .photo-inset {
+    --diameter:min(32vw,15dvh,140px);
+    top:auto; bottom:calc(100% - var(--cut) + 4px); right:var(--g);
+    transform-origin:bottom right; scale:.8;
+  }
   .portrait-copy { top:calc(var(--copy-cut) + 3.8%) !important; }
   #fits > div > p:nth-of-type(-n+2) { line-height:20px !important; }
   .band-copy { top:calc(var(--top) + 20px + min(var(--g),20px)); gap:12px; }
@@ -367,6 +379,7 @@
 
 @media (max-aspect-ratio:28/25) and (max-width:599px) {
   #bone-conduction .portrait-copy div p { display:block; }
+  .stage [data-name^="Посадка /"] > p[style*="Geist"] { font-size:clamp(11px,3.55vw,14px) !important; }
 }
 @media (max-aspect-ratio:28/25) and (max-height:700px) {
   .hardware-copy { top:76%; }

@@ -22,6 +22,11 @@
     'voice-button':[poses['voice-button'],[90,0,46,1227,545,12,1,-3,0,0],[90,0,23,1228,549,3,4,0,0,0],[91,0,18,1230,540,0,6,0,0,0],[94,0,17.35,1230,540,0,6,0,6,0],poses['spring-clip']],
     'spring-clip':[poses['spring-clip'],[133,9,16.3,1190,535,0,4,0,8,0],[178,2,16,1190,535,0,4,0,0,0],[226,-18,16,1210,560,0,3,-4,0,0],[268,-36,20,1210,580,0,3,-11,0,0],[321,-39,26,1245,620,0,1,-18,0,0],poses['usb-c']]
   };
+  // Respond immediately to input, keeping a soft landing at the next close-up.
+  function detailTurn(t){
+    const u=progress(t,0,.94);
+    return u+.72*u*u*(1-u);
+  }
   function spline(stops,t){
     const u=clamp(t)*(stops.length-1),i=Math.min(stops.length-2,Math.floor(u)),f=u-i;
     return stops[i].map((v,k)=>{
@@ -355,14 +360,8 @@
     }else if(a==='usb-c'||a==='camera'||a==='depth'||a==='infrared'){
       optics(a,t,1-ease(progress(t,0,.5)));
     }else if(tracks[a]){
-      let q=ease(t);
-      if(a==='city'){
-        q=ease(progress(t,.45,.89));
-      }
+      const q=a==='city'?ease(progress(t,.45,.89)):detailTurn(t);
       const manual=1-ease(progress(t,0,.50));
-      if(a==='main-button')q=ease(progress(t,.14,.81));
-      if(a==='voice-button')q=ease(progress(t,.14,.83));
-      if(a==='spring-clip')q=ease(progress(t,.14,.845));
       const pose=spline(tracks[a],q);
       if(L.mobile){
         const {phone,h,w,scale,sy}=L;
@@ -372,16 +371,19 @@
         const middle=[960,540,Math.min(w*.70/36,h*.59/52)/scale];
         let start=close,end=close,u=q;
         if(a==='city')start=middle;
-        if(a==='voice-button'){end=open;u=ease(progress(t,.14,.62));}
-        if(a==='spring-clip'){start=open;end=usb;}
+        if(a==='voice-button'){end=open;u=1-(1-progress(t,0,.79))**3;}
+        // Rotate the open clip before moving into the port. Leave the lower
+        // strip clear for both captions while the wider rear surface passes.
+        if(a==='spring-clip'){start=open;end=usb;u=ease(progress(t,.36,.94));}
         pose[3]=mix(start[0],end[0],u);pose[4]=mix(start[1],end[1],u);pose[2]=mix(start[2],end[2],u);
+        if(a==='spring-clip')pose[4]-=115*Math.sin(Math.PI*progress(t,.22,.94))**2;
         if(a==='city'||a==='main-button'||a==='voice-button'||a==='spring-clip'){
           // Keep the rear jaw out of the side-button macro crops.
           const side=a==='city'?ease(progress(t,.7,.89)):a==='main-button'?1:
-            a==='voice-button'?1-ease(progress(t,.14,.31)):0;
+            a==='voice-button'?1-ease(progress(t,0,.18)):0;
           const frame=side*(1-ease(Math.min(1,Math.abs(dragAngle*manual)/15)));
           if(frame)sc.clipPath='inset(0 '+(Math.max(0,50-5.06*pose[2]*scale/w*100)*frame)+'% 0 0)';
-          const shade=a==='spring-clip'?0:a==='voice-button'?veil*(1-u):veil;
+          const shade=a==='main-button'?1:a==='voice-button'?1-ease(progress(t,.44,.73)):a==='city'?veil:0;
           if(shade>0){
             const edge=114-40*shade;
             sc.maskImage='linear-gradient(black '+(edge-14)+'%,transparent '+edge+'%)';

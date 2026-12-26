@@ -27,17 +27,17 @@
 
   // Hold and travel are measured in viewport heights. Native scroll is authoritative.
   const cues = [
-    ['hero',0,2.80], ['city',.46,1.56], ['main-button',.39,1.08],
-    ['voice-button',.38,1.16], ['spring-clip',.42,1.57], ['usb-c',.42,2.32],
+    ['hero',0,2.80], ['city',.20,1.56], ['main-button',.05,1.42],
+    ['voice-button',.05,1.49], ['spring-clip',.05,1.94], ['usb-c',.07,2.32],
     ['camera',.32,.82], ['depth',.32,.82], ['infrared',.055,3.36],
-    ['entrance',.06,.68], ['dialogue-1',.055,.16], ['dialogue-2',.34,.16],
+    ['entrance',.06,.68], ['dialogue-1',.055,.16], ['dialogue-2',.84,.16],
     ['dialogue-4',.09,.12], ['dialogue-5',.41,.15], ['dialogue-8',.035,.79],
     ['sound-map',.10,1.98], ['spatial-audio',.47,.74], ['voice-control',.47,.74],
     ['bone-conduction',.47,.74], ['open-ear',.055,.86], ['fits',.30,.96],
     // Spend a short stretch of scroll at each finished pose. Keep the
     // distance between landmarks unchanged, with no automatic advance.
     ['dock',.12,1.155], ['alignment',.12,.785], ['charging',.12,1.02],
-    ['kits',.50,.82], ['faq',.72,1.55], ['demo',.45,.56], ['footer',0,0]
+    ['kits',.30,.82], ['faq',.30,1.55], ['demo',.35,.66], ['footer',0,0]
   ];
   let length = 0;
   const steps = cues.map(([id, hold, travel]) => {
@@ -247,14 +247,15 @@
   }
   // Entry is a scroll threshold, but the animation runs to completion on its own.
   const entrances={
-    'main-button':.69,'voice-button':.64,'spring-clip':.64,'usb-c':.64,
+    'main-button':.69,'voice-button':.50,'spring-clip':.51,'usb-c':.56,
     camera:.86,depth:.18,infrared:.18,
-    'spatial-audio':.96,'voice-control':.96,'bone-conduction':.96,'open-ear':.96,
+    'spatial-audio':.785,'voice-control':.54,'bone-conduction':.54,'open-ear':.54,
     fits:.86,dock:.81,alignment:.94,charging:.86,kits:.88
   };
   function reveal(scene,ready,approach=1){
     if(!(scene.id in entrances))return;
     const hardware=scene.querySelector('.hardware-copy');
+    const isPortrait=portraits.includes(scene.id);
     if(!scene.dataset.timed){
       scene.dataset.timed='true';
       let delay=0;
@@ -276,10 +277,10 @@
         if(optics){
           start=label.closest('.lens-head')?0:label.matches('h2')?100:delay-54;
         }
-        if(row.closest('.inset-badge'))start=935;
+        if(row.closest('.inset-badge'))start=100;
         row.classList.add('rise-in');
         row.style.setProperty('--delay',start+'ms');
-        delay+=hardware?32:88;
+        delay+=isPortrait?24:hardware?32:88;
       }
     }
     scene.classList.toggle('entered',ready);
@@ -289,11 +290,11 @@
     if(!track){
       const keys=[];
       const add=(node,start,duration,apply)=>keys.push({node,start,duration,apply});
-      if(hardware){
+      if(scene.id==='main-button'){
         add(scene,0,320,(el,q)=>{track.veil=q;});
       }
       const power=!!scene.querySelector('.dock-details');
-      const duration=hardware?365:power?280:scene.matches('.optics')?400:scene.matches(frameCopy)?385:scene.id==='kits'?390:590;
+      const duration=hardware?365:power?280:scene.matches('.optics')?400:isPortrait?250:scene.id==='kits'?390:590;
       for(const row of scene.querySelectorAll('.rise-in')){
         add(row,parseFloat(row.style.getPropertyValue('--delay')),duration,(el,q)=>{
           el.style.transform='translateY('+130*(1-q)+'%)';
@@ -301,10 +302,10 @@
       }
       const detail=scene.querySelector('.photo-inset');
       if(detail){
-        add(detail.querySelector('.inset-photo'),525,315,(el,q)=>{
+        add(detail.querySelector('.inset-photo'),0,210,(el,q)=>{
           el.style.clipPath='circle('+50*q+'% at center)';
         });
-        add(detail.querySelector('.inset-badge'),850,240,(el,q)=>{
+        add(detail.querySelector('.inset-badge'),85,165,(el,q)=>{
           el.style.clipPath='inset(0 '+50*(1-q)+'% round 40px)';
         });
       }
@@ -336,9 +337,9 @@
     else track.time+=clamp(goal-track.time,-dt,dt);
     // Start the captions during the turn. Even a fast swipe must land
     // on a readable card when the model reaches its final pose.
-    if(hardware && ready){
+    if((hardware || isPortrait) && ready){
       const start=entrances[scene.id];
-      const landing=scene.id==='main-button'?.89:.845;
+      const landing=isPortrait?.93:scene.id==='main-button'?.89:scene.id==='usb-c'?.80:.75;
       track.time=Math.max(track.time,track.end*smooth(between(approach,start,landing)));
     }
     // On a brisk pass finish the callouts within the still range.
@@ -397,7 +398,39 @@
   const dialogue=byId('dialogue-1');
   const messages=[...dialogue.querySelector('.messages').children];
   const status=dialogue.querySelector('.voice-status span');
-  const voice=status.parentElement;
+  const statusLine=status.parentElement,voice=statusLine.parentElement;
+  let previousLine,widthChange,entryChange;
+  function setStatus(phase){
+    const was=dialogue.dataset.phase;
+    if(was===phase)return;
+    const animate=was && !reduced.matches && previousPosition>=0 && lastVisible.has(dialogue);
+    // Only measure the capsule on a label change. Its live region always
+    // contains one accessible label, even while the old one slides out.
+    const from=animate?voice.offsetWidth:0;
+    previousLine?.remove();
+    widthChange?.cancel();
+    entryChange?.cancel();
+    if(animate){
+      previousLine=statusLine.cloneNode(true);
+      previousLine.setAttribute('aria-hidden','true');
+      previousLine.style.left=statusLine.offsetLeft+'px';
+      voice.append(previousLine);
+    }
+    dialogue.dataset.phase=phase;
+    status.textContent=phase.replaceAll('-',' ').toUpperCase();
+    statusLine.classList.toggle('listening',phase==='listening');
+    if(!animate)return;
+    const old=previousLine;
+    const duration=phase==='voice-assist'||was==='voice-assist'?440:290;
+    const shift=reversing?-1:1;
+    const timing={duration,easing:'cubic-bezier(.42,0,.24,1)'};
+    widthChange=voice.animate([{width:from+'px'},{width:voice.offsetWidth+'px'}],timing);
+    const exit=old.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY('+(-85*shift)+'%)'}],
+      {duration:duration*.72,easing:'ease-in-out',fill:'forwards'});
+    exit.onfinish=()=>old.remove();
+    entryChange=statusLine.animate([{opacity:0,transform:'translateY('+(85*shift)+'%)'},{opacity:1,transform:'translateY(0)'}],
+      {...timing,duration:duration*.78,delay:duration*.22,fill:'backwards'});
+  }
   const rows=messages.map(bubble=>[...bubble.children]);
   const entrance=sceneMap.get('entrance');
   const doorPhoto=t=>smooth(between(t,.035,.54));
@@ -412,30 +445,24 @@
   const dialogueIds=['entrance','dialogue-2','dialogue-4','dialogue-5','dialogue-8'];
   const dialogueStops=dialogueIds.map(anchor);
   const [,askDoor,foundDoor,askNumber,foundNumber]=dialogueStops;
-  // Double only the sweep. The frame, pointer, pauses and reply keep their
-  // original durations. Map linked poses back to the longer slide as well.
-  const sweepStart=.10,sweepEnd=.50,extraSweep=sweepEnd-sweepStart;
-  const scanDuration=ms=>ms*(1+extraSweep);
-  const scanMark=t=>(t+extraSweep*between(t,sweepStart,sweepEnd))/(1+extraSweep);
-  function scanProgress(position,start,end){
-    const time=between(position,start,end)*(1+extraSweep);
-    return time-extraSweep*between(time,sweepStart,sweepEnd+extraSweep);
-  }
-  const dialogueLinks=[at('dialogue-1')+.01,askDoor,mix(askDoor,foundDoor,scanMark(.20)),foundDoor,
-    askNumber,mix(askNumber,foundNumber,scanMark(.20)),mix(askNumber,foundNumber,scanMark(.965)),foundNumber];
+  // The beam and the answer share the same position, including on reverse.
+  // The door is much taller than the number plate. Give the door beam
+  // a second per direction. The reply still follows the end of the scan.
+  const sweepStart=.10,sweepEnd=.50,foundAt=.56,doorSweepMs=2000;
+  const bodyAt=.48, replySpan=.32, replyStart=foundAt-bodyAt*replySpan;
+  const reply=t=>between(t,replyStart,replyStart+replySpan);
+  const dialogueLinks=[at('dialogue-1')+.01,askDoor,mix(askDoor,foundDoor,.20),foundDoor,
+    askNumber,mix(askNumber,foundNumber,.20),mix(askNumber,foundNumber,.965),foundNumber];
   const dialogueMark=id=>dialogueLinks[Number(id.match(/^dialogue-(\d)$/)?.[1])-1];
   function conversation(position){
     const first=between(position,at('dialogue-1'),askDoor);
-    const door=scanProgress(position,askDoor,foundDoor);
+    const door=between(position,askDoor,foundDoor);
     const second=between(position,foundDoor,askNumber);
-    const number=scanProgress(position,askNumber,foundNumber);
-    const phase=number>=.98?'dialogue-complete':number>=.56?'number-found':number>=.02?'reading-sign':
-      second>=.37?'listening':door>=.56?'entrance-found':door>=.02?'locating-entrance':
+    const number=between(position,askNumber,foundNumber);
+    const phase=number>=.98?'dialogue-complete':number>=foundAt?'number-found':number>=.02?'reading-sign':
+      second>=.37?'listening':door>=foundAt?'entrance-found':door>=.02?'locating-entrance':
       first>=.08?'listening':'voice-assist';
-    if(dialogue.dataset.phase!==phase){
-      dialogue.dataset.phase=phase;
-      status.textContent=phase.replaceAll('-',' ').toUpperCase();
-    }
+    setStatus(phase);
     // Let the photograph settle before turning on the voice indicator.
     // Use the same position in both directions, including after a jump.
     const intro=reduced.matches?1:between(position,entrance.start+entrance.hold,at('dialogue-1'));
@@ -443,14 +470,14 @@
     liftLine(status,smooth(between(intro,.66,.82)));
     const blink=smooth(between(intro,.79,.87))*(1-smooth(between(intro,.87,.98)));
     voice.style.setProperty('--indicator',smooth(between(intro,.67,.75))*(1-.8*blink));
-    const lines=[between(first,.085,.96),between(door,.80,.98),between(second,.38,.96),between(number,.80,.97)];
+    const lines=[between(first,.085,.96),reply(door),between(second,.38,.96),reply(number)];
     dialogue.dataset.dialogue=lines.filter(q=>q>0).length;
     messages.forEach((bubble,i)=>{
       const q=reduced.matches?Number(lines[i]>.5):lines[i];
       bubble.style.opacity=smooth(between(q,0,.32));
       const [author,body,more]=rows[i];
       liftLine(author,smooth(between(q,.23,.57)));
-      liftLine(body,smooth(between(q,.48,more ? .82 : 1)));
+      liftLine(body,smooth(between(q,bodyAt,more ? .82 : 1)));
       if(more)liftLine(more,smooth(between(q,.69,1)));
       bubble.setAttribute('aria-hidden',String(!q));
     });
@@ -467,8 +494,7 @@
       bar.style.transform='translateY('+44*Math.cos(2*Math.PI*sweep)+'%)';
       bar.style.opacity=el.querySelector('b').style.opacity=beam;
 
-      // A pause on each side of the pointer separates it from scan and speech.
-      const tag=tags[i],cue=between(t,.60,.80);
+      const tag=tags[i],cue=between(t,sweepEnd,.72);
       const opacity=cue===0?0:i?1:1-smooth(between(second,.035,.28));
       tag.style.opacity=opacity;
       tag.setAttribute('aria-hidden',String(!opacity));
@@ -540,7 +566,7 @@
     const height=shots.sample(u,aperture.height)*mix(inkY*size,1,fit);
     const radius=shots.sample(u,aperture.radius)*mix(size,1,fit);
     // Close the text with the mask instead of dropping a composed title in one frame.
-    paint(scene.querySelector('[data-name^="Посадка /"]'),'opacity',smooth(between(u,.80,1)));
+    paint(scene.querySelector('[data-name^="Посадка /"]'),'opacity',smooth(between(u,.52,.82)));
     if(t<end)paint(scene,'clip-path',roundedWindow(cx,cy,width,height,0,radius*inkX,radius*inkY));
   }
   const bg=layer(byId('city'),'634:13055'),street=layer(byId('city'),'634:13056');
@@ -945,13 +971,19 @@
       return;
     }
     if(sameProduct){
-      paint(b,'background-color','transparent');
-      const fade=.14;
-      for(const child of a.children)paint(child,'opacity',1-smooth(between(t,0,fade)));
-      for(const child of b.children){
-        const poster=child.hasAttribute('data-poster');
-        paint(child,'opacity',poster?smooth(t):smooth(between(t,.64,.74)));
+      // Keep the label with its feature through the first part of the turn.
+      const gate=entrances[b.id];
+      const fade=smooth(between(t,gate-.16,gate));
+      if(hasExterior())paint(b,'background-color','transparent');
+      else{
+        // Without WebGL, reveal the next opaque still over the last one.
+        // Leave the caption edge until the end of the wipe.
+        const edge=112*smooth(between(t,0,gate+.11));
+        const direction=layout.mobile?'bottom':'left';
+        paint(b,'mask-image','linear-gradient(to '+direction+',black '+(edge-12)+'%,transparent '+edge+'%)');
       }
+      for(const child of a.children)if(!child.hasAttribute('data-poster'))paint(child,'opacity',1-fade);
+      for(const child of b.children)if(!child.hasAttribute('data-poster'))paint(child,'opacity',smooth(between(t,gate,gate+.13)));
       return;
     }
     if(a.id==='city'){
@@ -1043,7 +1075,7 @@
       return;
     }
     if(['voice-control','bone-conduction','open-ear'].includes(b.id)){
-      const fade=smooth(between(t,0,.16));
+      const fade=smooth(between(t,.32,.54));
       paint(a.querySelector('[data-name^="Посадка /"]'),'opacity',1-fade);
       paint(a,'--portrait-shade',.16*fade);
       portrait(b,t,.13,.955,a);return;
@@ -1131,7 +1163,7 @@
       if (!visible.has(node)) { node.inert=true;node.classList.remove('is-visible','entered'); }
     }
   }
-  let displayed=0,filtered=0,stamp=0,snap=true,scrubZone=0,damping=57;
+  let displayed=0,filtered=0,stamp=0,snap=true;
   let previousPosition=-1;
   const turnRate={fits:.026,kits:.021,demo:.021};
   let turnScene='',turnTime=0,lastTurn=null;
@@ -1155,8 +1187,8 @@
     const elapsed=600*u*u*u*(1-u*.5)+Math.max(0,turnTime-600);
     let angle=scene?elapsed*turnRate[scene]%360:0;
     if(assembling)angle=(angle>180?angle-360:angle)*smooth(between(t,.42,.87));
-    const veil=Math.max((tracks.get(a.node)?.veil||0)*(1-smooth(t/.14)),
-      t>0?(tracks.get(b.node)?.veil||0)*smooth(between(t,.77,.84)):0);
+    const gate=entrances['main-button'];
+    const veil=a.id==='city'?(tracks.get(b.node)?.veil||0)*smooth(between(t,gate,gate+.13)):0;
     const moving=shots.paint(a.id,b?.id,t,angle,veil);
     if(fits)rotation(byId('fits'),(shots.bandYaw(angle)%360+360)%360);
     if(kits)rotation(byId('kits'),(angle+360)%360);
@@ -1221,16 +1253,16 @@
       back:anchor(id),forward:anchor(next.id)};
   }
   // Timed dialogue steps for wheel, keyboard and partial slide settling.
-  const storySpans=[1840,scanDuration(2680),800,scanDuration(2420)].map((ms,i)=>{
+  const storySpans=[1320,1980,680,1780].map((ms,i)=>{
     const left=dialogueStops[i],right=dialogueStops[i+1];
     return {id:dialogueIds[i],story:true,ms,left,right,edge:left,back:left,forward:right,
       low:i===0?storyStart:left,high:right};
   });
   const cameraEntry=cardSpan('usb-c',1620,.13);
+  const portraitSpans=[cardSpan('sound-map',810,.62),...portraits.slice(0,-1).map(id=>cardSpan(id,820))];
   const spans=[
     cameraEntry,cardSpan('camera',930),cardSpan('depth',930),
-    ...storySpans,cardSpan('sound-map',810,.62),
-    ...portraits.slice(0,-1).map(id=>cardSpan(id,820))
+    ...storySpans,...portraitSpans
   ];
   const reverseSpans=spans.slice().reverse();
   // The added time belongs to a specific interval of the scroll path.
@@ -1268,7 +1300,10 @@
     }else if(span===storySpans[0]){
       // Give VOICE ASSIST a readable beat before LISTENING and the question.
       const first=at('dialogue-1');
-      stretchInterval(ride,mix(entrance.start+entrance.hold,first,.82),mix(first,askDoor,.08),1000);
+      stretchInterval(ride,mix(entrance.start+entrance.hold,first,.82),mix(first,askDoor,.08),820);
+    }else if(span===storySpans[1]){
+      stretchInterval(ride,mix(left,right,sweepStart),mix(left,right,sweepEnd),
+        doorSweepMs-ms*(sweepEnd-sweepStart));
     }
     ride.span=span;
     ride.rest=rest;
@@ -1313,17 +1348,17 @@
                          : y>left+eps && (y<=high+eps || y-distance<=high);
       if(!enters)continue;
       if(span.story){
-        if(repeat)return true;
         // Arriving from a free scroll lands on the boundary still first.
         if(!inStory(y)){
           const stop=dir>0?left:right;
-          glide(stop,clamp(Math.abs(stop-y)*700,120,600));
+          glide(stop,clamp(Math.abs(stop-displayed)*700,120,600),false,displayed);
           return true;
         }
       }
       // A scrollbar can land in the dialogue from several chapters away.
       // Settle that slide from its native position, not the distant old shot.
-      turn(span,dir,span.story?y:displayed);
+      const jumped=span.story && Math.abs(y-displayed)>1;
+      turn(span,dir,jumped?y:displayed);
       return true;
     }
     return false;
@@ -1354,10 +1389,10 @@
     if(wheelStep && wheelStep.dir===dir && now-wheelStep.last<155){
       const age=now-wheelStep.start;
       const renewed=delta>Math.max(5,wheelStep.delta*1.65) && delta>Math.min(18,wheelStep.peak*.40);
-      const sustained=age>=900 && delta>=wheelStep.peak*.55;
+      const sustained=age>=(reduced.matches?300:900) && delta>=wheelStep.peak*.5;
       // Consume a decaying trackpad tail without extending the deadline.
       // A new impulse or sustained input can make progress without a pause.
-      if(ride || (!renewed && (story || (!sustained && age<1800)))){
+      if(ride || (!renewed && !sustained && age<Math.max(1200,wheelStep.duration+160))){
         wheelStep.last=now;wheelStep.delta=delta;
         wheelStep.peak=Math.max(wheelStep.peak,delta);
         e.preventDefault();return;
@@ -1365,7 +1400,7 @@
     }
     wheelStep=null;
     if(stepInput(dir,distance,false)){
-      wheelStep={dir,start:now,last:now,peak:delta,delta};
+      wheelStep={dir,start:now,last:now,peak:delta,delta,duration:ride?.ms||0};
       e.preventDefault();
     }
   },{passive:false});
@@ -1441,15 +1476,36 @@
     if(drag?.sideways==null || e.touches.length || navigating || reduced.matches)return;
     const freshness=1-between(e.timeStamp-drag.time,35,110);
     const v=clamp(drag.speed*freshness,-7,7);
-    if(Math.abs(v)<.09)return;
     const from=scrollY/height;
     // Match the speed at lift-off and ease to zero. At an edge, shorten
     // the braking time instead of crawling through the remaining pixels.
     const ms=Math.min(1680,540+190*Math.abs(v));
     const power=2.3;
     let to=clamp(from+v*ms/(1000*power),0,length);
-    // Only settle a release inside a spoken exchange. A faster throw can
-    // cross several replies, or leave the dialogue altogether.
+    // A flick can cross any number of portraits. If it would leave a
+    // caption cut by the opening, coast to the nearer complete photograph.
+    const photo=portraitSpans.find(s=>to>s.left && to<s.right);
+    if(photo){
+      const forward=photo.id==='sound-map'?drag.last>0:to>(photo.left+photo.right)/2;
+      to=forward?photo.right:photo.edge;
+      const duration=v?(to-from)*1000*power/v:0;
+      if(duration<120 || duration>1680){
+        glide(to,clamp(Math.abs(to-from)*620,160,590),false,from);
+        ride.coast=true;
+        return;
+      }
+    }else if(Math.abs(v)<.09){
+      // A paused finger may have already fired scrollend during the drag.
+      // Finish the interrupted exchange on release, even without momentum.
+      const eps=1.5/height;
+      const line=storySpans.find(s=>from>s.left+eps && from<s.right-eps);
+      if(line){
+        turn(line,Math.sign(drag.speed||drag.last),from);
+        if(ride)ride.coast=true;
+      }
+      return;
+    }
+    // A faster throw can cross several replies, or leave the dialogue altogether.
     const line=storySpans.find(s=>to>s.left && to<s.right);
     if(line){
       if(from>=line.left && from<=line.right){
@@ -1493,35 +1549,24 @@
     trackHeader(target);
     if(target!==lastNative)returning=target>0&&target<lastNative;
     lastNative=target;
-    // Catch up to the finger before switching from the damped camera to
-    // direct control. A boundary alone must not flush the accumulated lag.
-    const zone=target>=ir.start-.001 && target<=at('open-ear')+sceneMap.get('open-ear').hold ? 1 :
-      layout.scrollFits && target>=at('fits') && target<=at('dock')+sceneMap.get('dock').hold ? 2 : 0;
-    const gap=Math.abs(target-displayed);
-    const manual=ride?.span?.story || (zone && gap<(zone===scrubZone ? .094:.066));
+    // Touch moves and timed rides already have their own playhead.
+    // All free scroll, including the particle field and the pan, uses one
+    // continuous response. Integrate both filter stages at the frame rate.
     const delta=now-stamp;stamp=now;
-    if(manual||snap||reduced.matches||Math.abs(target-displayed)<.00025 && Math.abs(filtered-target)<.00025){
+    const gap=target-displayed;
+    if(snap || ride?.span?.story || reduced.matches || Math.abs(gap)*height<.15){
       displayed=filtered=target;
-      scrubZone=zone;
-      damping=zone?8:57;
     }else{
-      scrubZone=0;
-      // Cascade two short low-pass filters. A pause must never bypass easing.
-      const dt=delta>100?16.67:Math.min(zone?24:42,delta);
+      const dt=delta>100?16.67:clamp(delta,0,42);
       const heroT=displayed/steps[0].travel;
       const cityEase=smooth(between(heroT,.25,.38))*(1-smooth(between(heroT,1.32,1.47)));
-      // Blend the response over several frames in either direction. A hard
-      // switch in damping would spend the whole backlog in the first frame.
-      const response=zone?8:57;
-      damping+=clamp(response-damping,-dt*.18,dt*.18);
-      const weight=1-Math.exp(-dt/(damping+50*cityEase));
-      // Drop residual momentum as soon as the target crosses the visible pose.
-      if((filtered-displayed)*(target-displayed)<0)filtered=displayed;
-      filtered+=(target-filtered)*weight;
-      // A late frame must not spend the entire scroll backlog in one pose.
-      // Keep direct navigation and deliberate long scrollbar jumps responsive.
-      const limit=Math.max(.094,(gap-1)*.16);
-      displayed+=clamp((filtered-displayed)*weight,-limit,limit);
+      const step=dt/(50+18*cityEase),decay=Math.exp(-step);
+      // Discard residual velocity on a reversal. Never overshoot a new stop.
+      filtered=clamp(filtered,Math.min(displayed,target),Math.max(displayed,target));
+      const next=target+((displayed-target)+(filtered-target)*step)*decay;
+      filtered=target+(filtered-target)*decay;
+      const limit=Math.max(.094,(Math.abs(gap)-1)*.16);
+      displayed+=clamp(next-displayed,-limit,limit);
     }
     snap=false;
     if(displayed!==target)schedule();
@@ -1606,17 +1651,16 @@
   const introCounter=layer(loader,'634:12835'), metal=loader.querySelector('.signal-product');
   const captions=[layer(loader,'655:13108'),...loader.querySelectorAll(':scope > .copy, .loading-progress > .copy')];
   let heroDirty=true,heroPose,drawSignal,labels;
-  // Only the scan and counter run at 2×. At 100% the hero takes over
-  // at 1×, including the crossfade, waves, type and navigation.
-  const loaderRate=2, loaderEnd=12000, labelEntrance=150;
+  // The counter and title share a clock. Keep the hero on its own beat.
+  const loaderEnd=12000, loaderMs=3650, heroMs=1950, labelEntrance=120;
   let signalTimeout;
   function playIntro(now){
     if(!introStart)introStart=now;
-    // Reveal the labels, then pause the mobile clock until the points can be drawn.
-    const waiting=layout.mobile && !drawSignal;
+    // Reveal the labels, then pause the clock until the points can be drawn.
+    const waiting=!drawSignal;
     const elapsed=Math.min(Math.max(0,now-introStart),waiting ? labelEntrance : Infinity);
-    const afterLoad=elapsed-loaderEnd/loaderRate;
-    const ms=afterLoad<0 ? elapsed*loaderRate : loaderEnd+afterLoad;
+    const afterLoad=elapsed-loaderMs;
+    const ms=afterLoad<0 ? elapsed*loaderEnd/loaderMs : loaderEnd+afterLoad*3000/heroMs;
     const q=(start,end)=>smooth(between(ms,start,end));
     if(heroDirty || ms>=loaderEnd){
       resetVisible();show(hero,1,false);show(loader,5,false);prepareCopy(hero);prepareCopy(loader);
@@ -1629,7 +1673,7 @@
     const value=String(Math.min(100,Math.floor(ms/120))).padStart(3,'0');
     if(ink.textContent!==value)ink.textContent=value;
     // Let the exterior start first. Use the rest of the intro to buffer both films.
-    if(drawSignal && elapsed>1600 && (hasExterior() || elapsed>4500))warmCity();
+    if(drawSignal && elapsed>950 && (hasExterior() || elapsed>2650))warmCity();
     if(ms<=loaderEnd)drawSignal?.(ms,layout,heroPose);
     // Keep the metal exactly registered from the final dots to the paper.
     cloud.style.opacity=String(1-q(9960,12000));
@@ -1867,12 +1911,12 @@
   if(reduced.matches || location.hash || scrollY>2){finishIntro();if(location.hash)go(location.hash.slice(1));}
   else {
     document.documentElement.style.overflow='hidden';
-    signalTimeout=setTimeout(()=>{if(intro && !drawSignal)finishIntro();},9000);
+    signalTimeout=setTimeout(()=>{if(intro && !drawSignal)finishIntro();},4000);
     window.SenseSignal(cloud).then(draw=>{
       clearTimeout(signalTimeout);
       if(!intro)return;
       drawSignal=draw;
-      if(layout.mobile && introStart)introStart=Math.max(introStart,performance.now()-labelEntrance);
+      if(introStart)introStart=Math.max(introStart,performance.now()-labelEntrance);
       schedule();
     }).catch(()=>{
       // Offline or failed transfer: never lock the page behind an empty intro.
