@@ -250,7 +250,7 @@
     'main-button':.69,'voice-button':.50,'spring-clip':.51,'usb-c':.56,
     camera:.86,depth:.18,infrared:.18,
     'spatial-audio':.785,'voice-control':.54,'bone-conduction':.54,'open-ear':.54,
-    fits:.86,dock:.81,alignment:.94,charging:.86,kits:.88
+    fits:.86,dock:.81,alignment:.76,charging:.78,kits:.88
   };
   function reveal(scene,ready,approach=1){
     if(!(scene.id in entrances))return;
@@ -337,10 +337,12 @@
     else track.time+=clamp(goal-track.time,-dt,dt);
     // Start the captions during the turn. Even a fast swipe must land
     // on a readable card when the model reaches its final pose.
-    if((hardware || isPortrait) && ready){
+    const dockStep=scene.id==='alignment'||scene.id==='charging';
+    if((hardware || isPortrait || dockStep) && ready){
       const start=entrances[scene.id];
-      const landing=isPortrait?.93:scene.id==='main-button'?.89:scene.id==='usb-c'?.80:.75;
-      track.time=Math.max(track.time,track.end*smooth(between(approach,start,landing)));
+      const landing=dockStep?1:isPortrait?.93:scene.id==='main-button'?.89:scene.id==='usb-c'?.80:.75;
+      const progress=between(approach,start,landing);
+      track.time=Math.max(track.time,track.end*(dockStep?progress:smooth(progress)));
     }
     // On a brisk pass finish the callouts within the still range.
     // Mouse, touch and keyboard remain free to reverse at any point.
@@ -943,17 +945,24 @@
       return;
     }
     if(reduced.matches){
-      if(a.id==='fits' && t>=.5)paint(a,'opacity',0);
+      if((a.id==='fits'||a.querySelector('.dock-copy')) && t>=.5)paint(a,'opacity',0);
       paint(b,'opacity',t>=.5?1:0);return;
     }
     if(a.id==='hero'){streetSequence(a,b,t);return;}
     const sameProduct=['main-button','voice-button','spring-clip'].includes(a.id);
     if(a.id==='dock'||a.id==='alignment'){
       paint(b,'background-color','transparent');
+      // Pair the outgoing rows with the next instruction's actual reveal.
+      // Only the leaders need to leave as soon as the model moves.
+      const nextRows=tracks.get(b).keys.filter(key=>key.apply!==leader);
       for(const scene of [a,b]){
         const incoming=scene===b;
         for(const n of scene.children){
-          if(n.hasAttribute('data-poster'))continue;
+          if(n.hasAttribute('data-poster')){
+            // Transparent fallback stills must never show two poses together.
+            paint(n,'visibility',scene.inert?'hidden':'visible');
+            continue;
+          }
           const fixed=(n.matches('p')&&n.style.top==='41px')||n.style.display==='contents';
           if(fixed){
             const indicator=n.style.display==='contents';
@@ -963,8 +972,15 @@
             }
             continue;
           }
-          const q=incoming?1:1-smooth(between(t,0,.16));
-          paint(n,'opacity',q);
+          if(n.classList.contains('dock-details')){
+            const seated=a.id==='dock'?.93:.85;
+            paint(n,'opacity',incoming?smooth(between(t,seated,seated+.06)):1-smooth(between(t,0,.16)));
+          }else if(!incoming){
+            n.querySelectorAll('.rise-in').forEach((row,i)=>{
+              const next=nextRows[i]||nextRows.at(-1);
+              paint(row,'translate','0 '+(-130*smooth(next.q))+'%');
+            });
+          }
         }
       }
 
@@ -1112,6 +1128,9 @@
       for(const child of a.children){
         if(child.matches('.dock-progress')){
           for(const n of child.children)translate(n,0,124*smooth(between(t,0,.61)));
+        }else if(child.classList.contains('dock-copy')){
+          // Keep the last instruction until the first kit card reaches it.
+          paint(child,'opacity',1-smooth(layout.mobile?between(t,.18,.34):between(t,.34,.52)));
         }else paint(child,'opacity',1-smooth(between(t,0,.18)));
       }
       for(const [i,card] of [...b.querySelectorAll('[data-select-kit]')].entries()){
@@ -1600,7 +1619,8 @@
     prepareImages(a.node);
     resetVisible();
     const coveringDock=layout.scrollFits && a.id==='fits' && !reduced.matches;
-    const active=(reduced.matches?t>=.5:!coveringDock && t>.55)?b:a;
+    const switchAt=a.id==='dock'||a.id==='alignment'?entrances[b.id]:.55;
+    const active=(reduced.matches?t>=.5:!coveringDock && t>switchAt)?b:a;
     const same=a.node===b?.node;
     currentBase=a.node;
     if(position!==previousPosition)reversing=position<previousPosition;

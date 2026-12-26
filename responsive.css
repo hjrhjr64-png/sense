@@ -263,6 +263,11 @@
   .band-copy > :last-child { width:100%; font-size:var(--body); line-height:1.32; }
   :is(#dock,#alignment,#charging) > [data-poster] { top:var(--dockY) !important; left:50% !important; translate:-50% -50%; width:var(--dockSize) !important; height:var(--dockSize) !important; }
   #dock > [data-poster] { top:50% !important; }
+  /* The descending clip enters below the instruction on stacked layouts. */
+  .stage[data-segment="dock"] > .live-product {
+    mask-image:linear-gradient(transparent max(174px, min(25%, var(--dockY) - var(--dockSize)*.51)),
+      black max(196px, min(33%, var(--dockY) - var(--dockSize)*.40)));
+  }
   .dock-progress { display:grid !important; position:absolute; left:var(--g) !important; right:var(--g); top:auto !important; bottom:var(--g); transform:none !important; grid-template-columns:repeat(3,1fr); padding-bottom:14px; }
   .dock-rail { left:0; top:auto; bottom:0; width:100%; }
   .dock-progress p { position:static !important; width:auto !important; transform:none !important; }
@@ -288,6 +293,30 @@
 }
 @media (max-aspect-ratio:28/25) and (max-width:599px) {
   .stage :is([data-layer="756:8886"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) { top:8.06% !important; gap:calc(12 * var(--u)) !important; }
+  /* Keep the returning menu clear of the whole instruction. */
+  .stage .dock-copy { transition:translate .56s cubic-bezier(.32,0,.22,1); }
+  .stage:has(> .floating-header:not([inert])) .dock-copy {
+    translate:0 max(0px, var(--menu) + 60px - 8.06dvh);
+  }
+  :is(#dock,#alignment,#charging) .dock-copy > p:first-child .copy-mask { clip-path:inset(-.12em -.1em -.07em); }
+  .stage .dock-copy > p:last-child .copy-mask { clip-path:inset(0 -.1em); }
+  /* The alignment callout sits just below the description on short phones. */
+  @media (height < 640px), (width < 360px) and (height < 756px) {
+    .stage[data-layout=phone] .dock-copy {
+      --body:14px; --title:28px; gap:6px !important;
+    }
+    .stage .dock-copy > p:last-child { line-height:1.26 !important; }
+  }
+  @media (height < 640px) {
+    .stage[data-layout=phone] .dock-copy { --menu:12px; }
+  }
+  @media (max-width:449px) {
+    :is(#dock,#alignment,#charging) > p .copy-rows { transition:opacity .15s .26s; }
+    .stage:has(> .floating-header:not([inert])) :is(#dock,#alignment,#charging) > p .copy-rows {
+      opacity:0;
+      transition-delay:0s;
+    }
+  }
   :is([data-layer="780:26024"],[data-layer="775:2173"],[data-layer="769:1301"],[data-layer="769:1300"]) > p:last-child { font-size:var(--body) !important; }
   /* Keep the detail below the jaw and above the caption on a narrow portrait. */
   .photo-inset {
